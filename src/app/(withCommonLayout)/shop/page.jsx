@@ -506,13 +506,13 @@ const ShopPage = () => {
                       >
                         {recentlyAddedId === product.id
                           ? 'Added to Cart'
-                          : 'Add to Cart'}
-                      </button>
+                          : 'Add to Cart'}                                      
+                      </button>                          
 
                       <Link
                         href='/contact'
                         className='inline-flex items-center justify-center rounded-full border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition-all duration-300 hover:border-red-500 hover:text-red-500'
-                      >
+                      >                           
                         Buy Now
                       </Link>
                     </div>
