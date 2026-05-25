@@ -5,7 +5,7 @@ const layout = ({ children }) => {
   return (
     <div className='flex gap-4'>
       <DashboardSidebar></DashboardSidebar>
-      <div className='ml-[200px]'>{children}</div>
+      <div className='ml-55 flex-1'>{children}</div>
     </div>
   )
 }

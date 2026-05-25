@@ -39,10 +39,12 @@ Car Cleanify is a modern, full-stack web application designed to streamline car 
 3.  **Environment Variables:**
     Create a `.env.local` file in the root directory and add the following:
     ```env
+    NEXT_PUBLIC_BACKEND_URL=https://your-backend-url.com
     DATABASE_URL=your_mongodb_uri
     STRIPE_SECRET_KEY=your_stripe_secret_key
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_stripe_pub_key
     NEXTAUTH_SECRET=your_nextauth_secret
+    NEXTAUTH_URL=http://localhost:3000
     ```
 
 4.  **Run the development server:**

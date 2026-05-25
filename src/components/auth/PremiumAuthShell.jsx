@@ -1,7 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { signIn } from 'next-auth/react'
 
 const roleThemes = {
   user: {
@@ -22,23 +24,23 @@ const roleThemes = {
 
 const PremiumAuthShell = ({
   role,
-  allowSignup,
-  roleToggle,
-  badge,
-  title,
-  description,
-  highlights,
-  primaryLink,
-  primaryLinkLabel,
-  secondaryLink,
-  secondaryLinkLabel
+  allowSignup
 }) => {
   const theme = roleThemes[role]
   const [mode, setMode] = useState('signin')
   const [submitted, setSubmitted] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const [formData, setFormData] = useState({})
+  const router = useRouter()
+  const searchParams = useSearchParams()
 
   const isSignup = allowSignup && mode === 'signup'
+  const callbackUrl = searchParams?.get('callbackUrl') || (role === 'admin' ? '/admin' : '/dashboard')
+  const backendUrl = useMemo(() => {
+    const value = process.env.NEXT_PUBLIC_BACKEND_URL
+    return value ? value.replace(/\/$/, '') : ''
+  }, [])
 
   const fields = role === 'admin'
     ? isSignup
@@ -74,8 +76,83 @@ const PremiumAuthShell = ({
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    setSubmitted(true)
-    setTimeout(() => setSubmitted(false), 2500)
+
+    const submitAuth = async () => {
+      setLoading(true)
+      setErrorMessage('')
+
+      try {
+        if (isSignup) {
+          if (!backendUrl) {
+            throw new Error('NEXT_PUBLIC_BACKEND_URL is not configured')
+          }
+
+          const response = await fetch(`${backendUrl}/api/auth/register`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              fullName: formData.fullName,
+              email: formData.email,
+              phone: formData.phone,
+              password: formData.password,
+              confirmPassword: formData.confirmPassword,
+              vehicle: formData.vehicle,
+              accessCode: formData.accessCode,
+              role
+            })
+          })
+
+          const payload = await response.json().catch(() => null)
+
+          if (!response.ok) {
+            throw new Error(payload?.message || payload?.error || 'Registration failed')
+          }
+
+          const email = payload?.user?.email || formData.email
+          const password = formData.password
+
+          setSubmitted(true)
+
+          const loginResult = await signIn('credentials', {
+            redirect: false,
+            email,
+            password,
+            role,
+            callbackUrl
+          })
+
+          if (loginResult?.error) {
+            throw new Error(loginResult.error)
+          }
+
+          router.push(loginResult?.url || callbackUrl)
+          return
+        }
+
+        const result = await signIn('credentials', {
+          redirect: false,
+          email: formData.email,
+          password: formData.password,
+          role,
+          callbackUrl
+        })
+
+        if (result?.error) {
+          throw new Error(result.error)
+        }
+
+        setSubmitted(true)
+        router.push(result?.url || callbackUrl)
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Something went wrong')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    submitAuth()
   }
 
   return (
@@ -124,6 +201,12 @@ const PremiumAuthShell = ({
         </div>
       )}
 
+      {errorMessage && (
+        <div className='mb-6 rounded-3xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-rose-100'>
+          {errorMessage}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className='space-y-6'>
         <div className='grid gap-5 md:grid-cols-2'>
           {fields.map((field) => (
@@ -157,14 +240,14 @@ const PremiumAuthShell = ({
           </div>
         )}
 
-        <button type='submit' className={`w-full rounded-full px-6 py-4 font-semibold text-white transition ${theme.button}`}>
+        <button type='submit' disabled={loading} className={`w-full rounded-full px-6 py-4 font-semibold text-white transition ${theme.button} ${loading ? 'cursor-not-allowed opacity-70' : ''}`}>
           {role === 'admin'
             ? isSignup
-              ? 'Create admin account'
+              ? loading ? 'Creating account...' : 'Create admin account'
               : 'Enter admin dashboard'
             : isSignup
-              ? 'Create account'
-              : 'Sign in'}
+              ? loading ? 'Creating account...' : 'Create account'
+              : loading ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
 
