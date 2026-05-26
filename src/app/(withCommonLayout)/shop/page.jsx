@@ -513,7 +513,7 @@ const ShopPage = () => {
                         href='/contact'
                         className='inline-flex items-center justify-center rounded-full border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition-all duration-300 hover:border-red-500 hover:text-red-500'
                       >                           
-                        Buy Now
+                        Buy Now                                                      
                       </Link>
                     </div>
                   </div>
@@ -523,12 +523,12 @@ const ShopPage = () => {
               {filteredProducts.length === 0 && (
                 <div className='col-span-full rounded-[32px] border border-dashed border-slate-300 bg-white p-16 text-center'>
                   <h3 className='text-2xl font-bold text-slate-800 mb-3'>
-                    No Products Found
+                    No Products Found                             
                   </h3>
 
                   <p className='text-slate-500'>
                     Try selecting another category.
-                  </p>
+                  </p>                            
                 </div>
               )}
             </div>
