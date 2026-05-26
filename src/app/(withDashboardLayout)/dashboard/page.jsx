@@ -8,8 +8,8 @@ const DashboardPage = () => {
       <div className='mx-auto max-w-6xl space-y-8'>
         <div className='rounded-[32px] bg-white p-8 shadow-sm ring-1 ring-slate-200'>
           <p className='text-sm font-semibold uppercase tracking-[0.25em] text-red-500'>Dashboard</p>
-          <h1 className='mt-3 text-4xl font-black'>Welcome back</h1>
-          <p className='mt-4 max-w-2xl text-lg text-slate-600'>
+          <h1 className='mt-3 text-4xl font-black'>Welcome back</h1>              
+          <p className='mt-4 max-w-2xl text-lg text-slate-600'>                   
             Your session is now protected with NextAuth. This area is reserved for authenticated users, and the sidebar includes a secure logout action.
           </p>
 
