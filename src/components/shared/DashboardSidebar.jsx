@@ -2,6 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { signOut, useSession } from 'next-auth/react'
 
 const DashboardSidebar = () => {
@@ -10,7 +11,7 @@ const DashboardSidebar = () => {
     return ( 
             <div className='fixed top-0 left-0 flex h-screen w-70 flex-col border-r border-white/10 bg-slate-950 px-4 py-5 text-white'>
             <div className='flex gap-3'>
-                <Link href={'/'}><img className='h-[35px] w-[35px]' src='/logo.png' alt='Car Cleanify logo' /></Link>
+              <Link href={'/'}><Image className='h-[35px] w-[35px]' src='/logo.png' width={35} height={35} alt='Car Cleanify logo' /></Link>
                 <h2 className='font-semibold'>Car Cleanify</h2>
             </div>
 
