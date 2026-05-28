@@ -13,10 +13,10 @@ const DashboardPage = () => {
             Your session is now protected with NextAuth. This area is reserved for authenticated users, and the sidebar includes a secure logout action.
           </p>
 
-          <div className='mt-6 flex flex-wrap gap-3'>
+          <div className='mt-6 flex flex-wrap gap-3'>                   
             <Link href='/services' className='rounded-full bg-red-500 px-5 py-3 font-semibold text-white transition hover:bg-red-600'>
               Browse services
-            </Link>
+            </Link>     
             <Link href='/services/booking' className='rounded-full border border-slate-300 px-5 py-3 font-semibold text-slate-700 transition hover:border-red-300 hover:text-red-600'>
               Book a service
             </Link>
