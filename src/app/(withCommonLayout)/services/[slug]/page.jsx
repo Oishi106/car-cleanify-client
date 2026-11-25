@@ -1,352 +1,487 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowRight, Sparkles, Clock3, BadgeDollarSign, Star } from 'lucide-react'
+import { useSession } from 'next-auth/react'
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  Star
+} from 'lucide-react'
+
+const fallbackServiceImage =
+  'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=1400&q=85'
 
 const ServiceDetailsPage = () => {
   const params = useParams()
   const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug
+  const { data: session, status: sessionStatus } = useSession()
+
   const [service, setService] = useState(null)
+  const [relatedServices, setRelatedServices] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const [rating, setRating] = useState(5)
+  const [comment, setComment] = useState('')
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const [reviewMessage, setReviewMessage] = useState('')
+  const [reviewError, setReviewError] = useState('')
+
+  const backendUrl = useMemo(() => {
+    const value = process.env.NEXT_PUBLIC_BACKEND_URL
+    return value ? value.replace(/\/$/, '') : ''
+  }, [])
+
+  const fetchServiceData = useCallback(async () => {
+    if (!slug) return
+
+    setLoading(true)
+    setError('')
+
+    try {
+      if (!backendUrl) {
+        throw new Error('Backend URL is not configured')
+      }
+
+      const [detailRes, listRes] = await Promise.all([
+        fetch(`${backendUrl}/api/products/${encodeURIComponent(slug)}`),
+        fetch(`${backendUrl}/api/products?limit=4`)
+      ])
+
+      if (!detailRes.ok) {
+        const errPayload = await detailRes.json().catch(() => null)
+        throw new Error(errPayload?.message || 'Service not found')
+      }
+
+      const detailData = await detailRes.json()
+      const currentService = detailData?.product || detailData
+      setService(currentService)
+
+      if (listRes.ok) {
+        const listData = await listRes.json()
+        const others = (listData?.products || []).filter(
+          (item) => item._id !== currentService?._id
+        )
+        setRelatedServices(others.slice(0, 3))
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load service')
+    } finally {
+      setLoading(false)
+    }
+  }, [backendUrl, slug])
 
   useEffect(() => {
-    const fetchService = async () => {
-      try {
-        const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL
+    fetchServiceData()
+  }, [fetchServiceData])
 
-        const getServiceFromList = async () => {
-          const listRes = await fetch(`${baseUrl}/api/products?limit=100`)
-          const listData = await listRes.json()
-          const foundService = listData?.products?.find((item) => item.slug === slug || item._id === slug)
-          if (foundService) {
-            setService(foundService)
-          }
-        }
+  const handleReviewSubmit = async (event) => {
+    event.preventDefault()
+    if (!service?._id || !session?.user?.accessToken) return
 
-        const res = await fetch(`${baseUrl}/api/products/${slug}`)
-        const data = await res.json()
+    setReviewLoading(true)
+    setReviewError('')
+    setReviewMessage('')
 
-        if (data?.success && data?.product) {
-          setService(data.product)
-          return
-        }
+    try {
+      const response = await fetch(`${backendUrl}/api/products/${service._id}/reviews`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.user.accessToken}`
+        },
+        body: JSON.stringify({ rating: Number(rating), comment: comment.trim() })
+      })
 
-        await getServiceFromList()
-      } catch (err) {
-        console.error('Failed to fetch service:', err)
-      } finally {
-        setLoading(false)
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(payload?.message || 'Could not submit review')
       }
+
+      setReviewMessage('Thank you! Your verified review has been published.')
+      setComment('')
+      setRating(5)
+      await fetchServiceData()
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Failed to post review')
+    } finally {
+      setReviewLoading(false)
     }
-    if (slug) fetchService()
-  }, [slug])
+  }
 
-  const serviceImage = service?.image || 'https://images.unsplash.com/photo-1552820728-8ac41f1ce891?w=1200&h=900&fit=crop'
-  const priceLabel = typeof service?.price === 'number' ? `৳${service.price.toLocaleString()}` : 'Contact us'
-  const durationLabel = service?.duration || 'Flexible timing'
-  const ratingLabel = service?.rating ? Number(service.rating).toFixed(1) : '4.8'
-  const categoryLabel = service?.category?.name || 'Car Cleaning'
-  const featureFallbacks = [
-    'Premium exterior wash and shine',
-    'Interior vacuuming and wipe down',
-    'Surface-safe products and finish care',
-    'Quality check before handover',
-  ]
-  const features = Array.isArray(service?.features) && service.features.length > 0 ? service.features : featureFallbacks
-  const featureDetails = [
-    'Clear, careful steps with a premium result.',
-    'Built for speed without losing attention to detail.',
-    'Ideal for a clean look before meetings, trips, or pickups.',
-    'Balanced care for both daily use and special occasions.',
-  ]
-  const quickFacts = [
-    { label: 'Price', value: priceLabel },
-    { label: 'Duration', value: durationLabel },
-    { label: 'Rating', value: `★ ${ratingLabel} / 5` },
-  ]
-  const quickStats = [
-    {
-      icon: <BadgeDollarSign className='h-5 w-5' />,
-      label: 'Price',
-      value: priceLabel,
-    },
-    {
-      icon: <Clock3 className='h-5 w-5' />,
-      label: 'Duration',
-      value: durationLabel,
-    },
-    {
-      icon: <Star className='h-5 w-5' />,
-      label: 'Rating',
-      value: `★ ${ratingLabel} / 5`,
-    },
-  ]
-
-  // Loading
   if (loading) {
     return (
-      <section className='relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 text-white'>
-        <div className='absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(239,68,68,0.22),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_28%)]' />
-        <div className='absolute inset-x-0 top-0 h-72 bg-linear-to-b from-red-500/15 to-transparent' />
-        <div className='relative mx-auto max-w-md px-6 text-center'>
-          <div className='mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5 shadow-2xl backdrop-blur'>
-            <div className='h-7 w-7 animate-spin rounded-full border-2 border-red-400 border-t-transparent' />
+      <div className='min-h-screen bg-slate-50'>
+        <div className='bg-slate-950 pb-16 pt-32'>
+          <div className='mx-auto max-w-7xl px-6'>
+            <div className='h-8 w-40 animate-pulse rounded-full bg-white/10' />
+            <div className='mt-5 h-12 w-2/3 animate-pulse rounded-2xl bg-white/10' />
           </div>
-          <p className='mt-6 text-sm uppercase tracking-[0.35em] text-red-200'>Loading service</p>
-          <h1 className='mt-4 text-2xl font-bold sm:text-3xl'>Preparing the details page</h1>
-          <p className='mt-3 text-slate-400'>Fetching the latest package, price, and service imagery.</p>
         </div>
-      </section>
+        <div className='mx-auto grid max-w-7xl gap-8 px-6 py-14 lg:grid-cols-2'>
+          <div className='h-[420px] animate-pulse rounded-[32px] bg-slate-200' />
+          <div className='space-y-4'>
+            <div className='h-10 w-1/2 animate-pulse rounded-2xl bg-slate-200' />
+            <div className='h-28 w-full animate-pulse rounded-2xl bg-slate-200' />
+            <div className='h-14 w-52 animate-pulse rounded-full bg-slate-200' />
+          </div>
+        </div>
+      </div>
     )
   }
 
-  // Not found
-  if (!service) {
+  if (error || !service) {
     return (
-      <section className='relative min-h-screen overflow-hidden bg-slate-950 text-white'>
-        <div className='absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(239,68,68,0.22),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_32%)]' />
-        <div className='absolute inset-x-0 top-0 h-80 bg-linear-to-b from-red-500/15 to-transparent' />
-        <div className='relative mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-6 py-20 lg:grid-cols-[0.9fr_1.1fr]'>
-          <div>
-            <p className='mb-4 text-sm uppercase tracking-[0.35em] text-red-200'>Service details</p>
-            <h1 className='text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl'>Service not found</h1>
-            <p className='mt-5 max-w-xl text-lg leading-8 text-slate-300'>
-              The requested service page could not be loaded. It may have been moved, or the backend did not return a matching item.
+      <div className='min-h-screen bg-slate-50'>
+        <div className='bg-slate-950 pb-16 pt-28' />
+        <section className='flex items-center justify-center px-6 py-20'>
+          <div className='max-w-lg rounded-[32px] border border-slate-200 bg-white p-10 text-center shadow-xl shadow-slate-200/60'>
+            <span className='inline-flex rounded-full bg-red-50 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-red-600'>
+              Service Unavailable
+            </span>
+            <h1 className='mt-5 text-3xl font-black text-slate-950'>We couldn&apos;t find that service</h1>
+            <p className='mt-3 text-sm leading-relaxed text-slate-600'>
+              {error || 'This detailing package may have been updated or moved.'}
             </p>
-            <div className='mt-8 flex flex-col gap-3 sm:flex-row'>
-              <Link href='/services' className='inline-flex items-center justify-center rounded-full bg-red-500 px-8 py-4 font-semibold text-white transition hover:bg-red-600'>
-                Back to services
-              </Link>
-              <Link href='/services/booking' className='inline-flex items-center justify-center rounded-full border border-white/15 px-8 py-4 font-semibold text-white transition hover:border-white/30 hover:bg-white/5'>
-                Book now
-              </Link>
-            </div>
-          </div>
-
-          <div className='grid gap-4 rounded-4xl border border-white/10 bg-white/5 p-6 shadow-2xl backdrop-blur'>
-            <div className='rounded-3xl border border-white/10 bg-slate-900/70 p-6'>
-              <p className='text-xs uppercase tracking-[0.3em] text-red-200'>What you can do</p>
-              <div className='mt-5 grid gap-4 sm:grid-cols-2'>
-                <div className='rounded-2xl border border-white/10 bg-white/5 p-4'>
-                  <p className='text-sm font-semibold text-white'>Browse services</p>
-                  <p className='mt-2 text-sm leading-6 text-slate-300'>Return to the service catalog and choose another package.</p>
-                </div>
-                <div className='rounded-2xl border border-white/10 bg-white/5 p-4'>
-                  <p className='text-sm font-semibold text-white'>Book a slot</p>
-                  <p className='mt-2 text-sm leading-6 text-slate-300'>Go directly to the booking form if you already know what you want.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    )
-  }
-
-  return (
-    <main className='relative overflow-hidden bg-slate-950 text-white'>
-      <div className='absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(239,68,68,0.2),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_26%)]' />
-      <div className='absolute inset-x-0 top-0 h-80 bg-linear-to-b from-red-500/15 to-transparent' />
-              {/* HERO */}
-      <section className='relative'>
-        <div
-          className='absolute inset-0 bg-cover bg-center'
-          style={{
-            backgroundImage: `url(${serviceImage})`,
-          }}
-        />
-
-        <div className='absolute inset-0 bg-black/70 backdrop-blur-[2px]' />
-
-        <div className='relative mx-auto grid min-h-screen max-w-7xl items-center gap-16 px-6 py-24 lg:grid-cols-2'>
-          {/* LEFT */}
-          <div>
-            <div className='mb-6 inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-5 py-2 text-sm font-semibold text-red-200 backdrop-blur'>
-              <Sparkles className='h-4 w-4' />
-              {categoryLabel}
-            </div>
-
-            <h1 className='max-w-3xl text-5xl font-black leading-tight md:text-7xl'>
-              {service.name}
-            </h1>
-
-            <p className='mt-8 max-w-2xl text-lg leading-8 text-slate-300'>
-              {service.description}
-            </p>
-
-            <div className='mt-10 flex flex-wrap gap-4'>
-              <div className='rounded-2xl border border-white/10 bg-white/10 px-5 py-4 backdrop-blur'>
-                <p className='text-sm text-slate-400'>Starting From</p>
-                <h3 className='mt-1 text-2xl font-bold'>{priceLabel}</h3>
-              </div>
-
-              <div className='rounded-2xl border border-white/10 bg-white/10 px-5 py-4 backdrop-blur'>
-                <p className='text-sm text-slate-400'>Estimated Time</p>
-                <h3 className='mt-1 text-2xl font-bold'>{durationLabel}</h3>
-              </div>
-            </div>
-
-            <div className='mt-10 flex flex-col gap-4 sm:flex-row'>
-              <Link
-                href='/services/booking'
-                className='inline-flex items-center justify-center gap-2 rounded-full bg-red-500 px-8 py-4 font-semibold transition hover:bg-red-600'
-              >
-                Book Service
-                <ArrowRight className='h-5 w-5' />
-              </Link>
-
+            <div className='mt-8 flex flex-wrap justify-center gap-3'>
               <Link
                 href='/services'
-                className='inline-flex items-center justify-center rounded-full border border-white/20 px-8 py-4 font-semibold transition hover:bg-white/10'
+                className='rounded-full bg-red-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-red-600'
               >
-                Explore Services
+                Browse All Services
+              </Link>
+              <Link
+                href='/services/booking'
+                className='rounded-full border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-800 transition hover:border-slate-900'
+              >
+                Book Custom Wash
               </Link>
             </div>
           </div>
+        </section>
+      </div>
+    )
+  }
 
-          {/* RIGHT CARD */}
-          <div className='relative'>
-            <div className='rounded-[40px] border border-white/10 bg-white/10 p-7 shadow-2xl backdrop-blur-xl'>
+  const effectivePrice = service.discountPrice > 0 ? service.discountPrice : service.price
+  const hasDiscount = service.discountPrice > 0 && service.discountPrice < service.price
+  const servicePath = service.slug || service._id
+  const reviews = Array.isArray(service.reviews) ? service.reviews : []
+
+  return (
+    <div className='min-h-screen bg-slate-50 text-slate-900'>
+      {/* Signature Full-Bleed Hero Section */}
+      <div
+        className='relative flex min-h-[70vh] w-full items-center pt-24 pb-16'
+        style={{
+          backgroundImage: `url(${service.image || '/servicehero.png'})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
+        }}
+      >
+        <div className='absolute inset-0 bg-black/50' />
+        <div className='relative z-10 mx-auto w-full max-w-7xl px-6'>
+          <Link
+            href='/services'
+            className='mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/35 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white backdrop-blur-md transition hover:bg-white hover:text-slate-950'
+          >
+            <ArrowLeft size={15} />
+            Back to Services
+          </Link>
+
+          <div className='max-w-2xl'>
+            <div className='mb-4 flex flex-wrap items-center gap-2.5'>
+              {service.popular && (
+                <span className='inline-flex items-center gap-1.5 rounded-full bg-red-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white'>
+                  <Sparkles size={13} />
+                  Most Popular
+                </span>
+              )}
+              {service.category?.name && (
+                <span className='rounded-full border border-white/25 bg-black/35 px-3.5 py-1 text-xs font-semibold text-white backdrop-blur-md'>
+                  {service.category.name}
+                </span>
+              )}
+            </div>
+
+            <h1 className='mb-6 text-5xl font-bold leading-tight text-white lg:text-7xl'>
+              {service.name}
+            </h1>
+            <div className='mb-6 h-1 w-20 bg-red-500' />
+            <p className='text-xl leading-relaxed text-gray-200'>
+              {service.description}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Bright 2026 Bento Showcase */}
+      <section className='py-14'>
+        <div className='mx-auto grid max-w-7xl items-start gap-10 px-6 lg:grid-cols-[1.05fr_0.95fr]'>
+          {/* Image Card */}
+          <div className='overflow-hidden rounded-[32px] border border-slate-200 bg-white p-3 shadow-xl shadow-slate-200/70'>
+            <div className='relative h-[360px] w-full overflow-hidden rounded-[24px] sm:h-[440px]'>
               <img
-                src={serviceImage}
+                src={service.image || fallbackServiceImage}
                 alt={service.name}
-                className='h-[500px] w-full rounded-[30px] object-cover'
+                className='h-full w-full object-cover'
+                onError={(e) => {
+                  e.currentTarget.src = fallbackServiceImage
+                }}
               />
+              <div className='absolute inset-0 bg-linear-to-t from-slate-950/75 via-transparent to-transparent' />
 
-              <div className='mt-6 grid gap-4 sm:grid-cols-3'>
-                {quickStats.map((item, index) => (
-                  <div
-                    key={index}
-                    className='rounded-2xl border border-white/10 bg-black/30 p-4 text-center'
-                  >
-                    <div className='mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-red-500/20 text-red-300'>
-                      {item.icon}
-                    </div>
-
-                    <p className='mt-3 text-sm text-slate-400'>
-                      {item.label}
-                    </p>
-
-                    <h4 className='mt-1 font-bold'>{item.value}</h4>
+              <div className='absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-white/25 bg-white/90 p-4 text-slate-950 shadow-lg backdrop-blur-xl'>
+                <div>
+                  <p className='text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500'>Package Rate</p>
+                  <div className='mt-1 flex items-baseline gap-2.5'>
+                    <span className='text-3xl font-black text-slate-950'>
+                      ৳{Number(effectivePrice || 0).toLocaleString()}
+                    </span>
+                    {hasDiscount && (
+                      <span className='text-sm text-slate-400 line-through'>
+                        ৳{Number(service.price).toLocaleString()}
+                      </span>
+                    )}
                   </div>
-                ))}
+                </div>
+                <div className='flex items-center gap-4 text-sm font-semibold text-slate-700'>
+                  <span className='inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5'>
+                    <Clock size={15} className='text-red-500' />
+                    {service.duration || '45 mins'}
+                  </span>
+                  <span className='inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-amber-800'>
+                    <Star size={15} className='fill-amber-400 text-amber-400' />
+                    {service.rating || '5.0'} ({service.numReviews || reviews.length})
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <section className='relative bg-white text-slate-900'>
-        <div className='mx-auto grid max-w-7xl gap-10 px-6 py-20 lg:grid-cols-[1.05fr_0.95fr]'>
-          <div className='space-y-8'>
-            <div className='rounded-4xl border border-slate-200 bg-slate-50 p-6 shadow-sm sm:p-8'>
-              <div className='flex items-end justify-between gap-4'>
-                <div>
-                  <p className='text-sm uppercase tracking-[0.35em] text-red-500'>Included</p>
-                  <h2 className='mt-2 text-3xl font-bold'>What is included</h2>
-                </div>
-                <p className='text-sm text-slate-500'>Selected steps for this package</p>
-              </div>
+          {/* Right Column: Features + Booking Card */}
+          <div className='space-y-6'>
+            <div className='rounded-[32px] border border-slate-200 bg-white p-7 shadow-sm'>
+              <p className='text-xs font-bold uppercase tracking-[0.25em] text-red-500'>
+                What&apos;s Included
+              </p>
+              <h2 className='mt-2 text-2xl font-black text-slate-950'>Service Checklist</h2>
 
-              <div className='mt-8 grid gap-4 sm:grid-cols-2'>
-                {features.map((feature, index) => (
-                  <div
-                    key={feature}
-                    className='rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'
-                  >
-                    <div className='flex items-start gap-4'>
-                      <div className='flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-500 text-sm font-bold text-white'>
-                        0{index + 1}
-                      </div>
-                      <div>
-                        <p className='font-semibold text-slate-900'>{feature}</p>
-                        <p className='mt-2 text-sm leading-6 text-slate-500'>
-                          {featureDetails[index] || 'Designed to leave the vehicle looking sharp and well cared for.'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className='grid gap-6 md:grid-cols-[0.95fr_1.05fr]'>
-              <div className='rounded-4xl bg-slate-950 p-6 text-white shadow-xl sm:p-8'>
-                <p className='text-sm uppercase tracking-[0.35em] text-red-200'>Why it works</p>
-                <h3 className='mt-3 text-2xl font-bold'>Balanced for quality and speed</h3>
-                <p className='mt-4 leading-7 text-slate-300'>
-                  This package is shaped to give you a clean, premium result without making the process complicated. It is a practical choice when you want the car to look ready without overthinking the options.
-                </p>
-              </div>
-
-              <div className='rounded-4xl border border-slate-200 bg-slate-50 p-6 shadow-sm sm:p-8'>
-                <p className='text-sm uppercase tracking-[0.35em] text-red-500'>Quick facts</p>
-                <div className='mt-5 grid gap-4'>
-                  {quickFacts.map((fact) => (
-                    <div key={fact.label} className='flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3'>
-                      <span className='text-sm font-medium text-slate-500'>{fact.label}</span>
-                      <span className='text-sm font-semibold text-slate-900'>{fact.value}</span>
+              {Array.isArray(service.features) && service.features.length > 0 ? (
+                <div className='mt-5 grid gap-3 sm:grid-cols-2'>
+                  {service.features.map((feature) => (
+                    <div
+                      key={feature}
+                      className='flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800'
+                    >
+                      <CheckCircle2 size={18} className='shrink-0 text-emerald-500' />
+                      <span>{feature}</span>
                     </div>
                   ))}
                 </div>
+              ) : (
+                <p className='mt-3 text-sm text-slate-600'>
+                  Complete multi-stage cleaning and inspection handled by certified CarCleanify specialists.
+                </p>
+              )}
+
+              <div className='mt-7 flex flex-wrap items-center gap-3'>
+                <Link
+                  href={`/services/booking?service=${encodeURIComponent(servicePath)}`}
+                  className='inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-7 py-4 text-sm font-bold text-white shadow-lg shadow-red-500/25 transition hover:-translate-y-0.5 hover:from-red-500 hover:to-orange-400'
+                >
+                  <CalendarClock size={18} />
+                  Book This Service
+                </Link>
+                <Link
+                  href='/pricing'
+                  className='inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-4 text-sm font-semibold text-slate-800 transition hover:border-slate-900'
+                >
+                  Compare Plans
+                </Link>
+              </div>
+
+              <div className='mt-5 flex items-center gap-2.5 rounded-2xl bg-emerald-50/80 px-4 py-3 text-xs font-medium text-emerald-900'>
+                <ShieldCheck size={17} className='shrink-0 text-emerald-600' />
+                <span>Free rescheduling or cancellation before wash begins via your Member Dashboard.</span>
               </div>
             </div>
           </div>
-
-          <aside className='lg:sticky lg:top-24 h-fit space-y-6'>
-            <div className='rounded-4xl border border-slate-200 bg-slate-950 p-6 text-white shadow-2xl sm:p-8'>
-              <p className='text-sm uppercase tracking-[0.35em] text-red-200'>Book now</p>
-              <h3 className='mt-3 text-3xl font-bold'>Ready to reserve this service?</h3>
-              <p className='mt-4 leading-7 text-slate-300'>
-                Book directly or compare with the rest of the services before you choose a slot.
-              </p>
-
-              <div className='mt-8 grid gap-3'>
-                {quickFacts.map((fact) => (
-                  <div key={fact.label} className='rounded-2xl border border-white/10 bg-white/5 px-4 py-3'>
-                    <p className='text-xs uppercase tracking-[0.3em] text-red-200'>{fact.label}</p>
-                    <p className='mt-1 text-base font-semibold text-white'>{fact.value}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className='mt-8 flex flex-col gap-3'>
-                <Link
-                  href='/services/booking'
-                  className='inline-flex items-center justify-center rounded-full bg-red-500 px-7 py-3.5 font-semibold text-white transition hover:bg-red-600'
-                >
-                  Book now
-                </Link>
-                <Link
-                  href='/services'
-                  className='inline-flex items-center justify-center rounded-full border border-white/15 px-7 py-3.5 font-semibold text-white transition hover:border-white/30 hover:bg-white/5'
-                >
-                  Browse services
-                </Link>
-              </div>
-            </div>
-
-            <div className='rounded-4xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8'>
-              <p className='text-sm uppercase tracking-[0.35em] text-red-500'>Need help?</p>
-              <h3 className='mt-3 text-2xl font-bold text-slate-900'>Want a quick recommendation?</h3>
-              <p className='mt-4 leading-7 text-slate-600'>
-                If you are not sure which package fits best, start with the booking form or contact the team for guidance.
-              </p>
-              <Link
-                href='/contact'
-                className='mt-6 inline-flex items-center justify-center rounded-full border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition hover:border-red-500 hover:text-red-500'
-              >
-                Contact us
-              </Link>
-            </div>
-          </aside>
         </div>
       </section>
 
-     
-    </main>
+      {/* Reviews Section */}
+      <section className='border-t border-slate-200 bg-white py-16'>
+        <div className='mx-auto grid max-w-7xl gap-10 px-6 lg:grid-cols-[1.1fr_0.9fr]'>
+          <div className='space-y-6'>
+            <div>
+              <p className='text-xs font-bold uppercase tracking-[0.28em] text-red-500'>Verified Feedback</p>
+              <h2 className='mt-2 text-3xl font-black text-slate-950'>Customer Reviews ({reviews.length})</h2>
+            </div>
+
+            {reviews.length === 0 ? (
+              <div className='rounded-3xl border border-slate-200 bg-slate-50 p-8 text-sm text-slate-600'>
+                No reviews yet for this package. Be the first member to share your experience!
+              </div>
+            ) : (
+              <div className='space-y-4'>
+                {reviews.map((rev, idx) => (
+                  <article
+                    key={rev._id || idx}
+                    className='rounded-3xl border border-slate-200 bg-slate-50/70 p-6 transition hover:bg-white hover:shadow-md'
+                  >
+                    <div className='mb-3 flex items-center justify-between gap-4'>
+                      <div>
+                        <p className='font-bold text-slate-950'>{rev.name || 'CarCleanify Member'}</p>
+                        {rev.createdAt && (
+                          <p className='text-xs text-slate-500'>
+                            {new Date(rev.createdAt).toLocaleDateString()}
+                          </p>
+                        )}
+                      </div>
+                      <div className='inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800'>
+                        <Star size={13} className='fill-amber-500 text-amber-500' />
+                        {rev.rating}.0
+                      </div>
+                    </div>
+                    <p className='text-sm leading-relaxed text-slate-600'>{rev.comment}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Auth-Gated Review Form */}
+          <div className='rounded-[32px] border border-slate-200 bg-slate-50 p-8 shadow-sm'>
+            <h3 className='text-2xl font-black text-slate-950'>Leave a Review</h3>
+            <p className='mt-2 text-sm text-slate-600'>
+              Only signed-in members can submit verified service ratings.
+            </p>
+
+            {sessionStatus === 'authenticated' ? (
+              <form onSubmit={handleReviewSubmit} className='mt-6 space-y-5'>
+                {reviewMessage && (
+                  <div className='rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800'>
+                    {reviewMessage}
+                  </div>
+                )}
+                {reviewError && (
+                  <div className='rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700'>
+                    {reviewError}
+                  </div>
+                )}
+
+                <div>
+                  <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Rating
+                  </label>
+                  <div className='flex flex-wrap gap-2'>
+                    {[5, 4, 3, 2, 1].map((value) => (
+                      <button
+                        key={value}
+                        type='button'
+                        onClick={() => setRating(value)}
+                        className={`flex items-center gap-1 rounded-full border px-4 py-2 text-xs font-bold transition ${
+                          rating === value
+                            ? 'border-amber-400 bg-amber-100 text-amber-900'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                        }`}
+                      >
+                        <Star size={13} className={rating === value ? 'fill-amber-500 text-amber-500' : ''} />
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor='review-comment' className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Your Experience
+                  </label>
+                  <textarea
+                    id='review-comment'
+                    rows={4}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    required
+                    placeholder='Share how your vehicle looked and felt after the service...'
+                    className='w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500'
+                  />
+                </div>
+
+                <button
+                  type='submit'
+                  disabled={reviewLoading}
+                  className='w-full rounded-full bg-slate-950 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-red-600 disabled:opacity-60'
+                >
+                  {reviewLoading ? 'Publishing...' : 'Publish Review'}
+                </button>
+              </form>
+            ) : (
+              <div className='mt-6 rounded-2xl border border-slate-200 bg-white p-6'>
+                <div className='mb-3 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-red-500'>
+                  <Lock size={18} />
+                </div>
+                <p className='text-sm leading-relaxed text-slate-600'>
+                  Sign in to your member account to submit a verified rating and review for <strong className='text-slate-950'>{service.name}</strong>.
+                </p>
+                <Link
+                  href={`/login?callbackUrl=${encodeURIComponent(`/services/${servicePath}`)}`}
+                  className='mt-5 inline-flex rounded-full bg-slate-950 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-red-600'
+                >
+                  Sign in to Review
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Related Services */}
+      {relatedServices.length > 0 && (
+        <section className='border-t border-slate-200 bg-slate-50 py-16'>
+          <div className='mx-auto max-w-7xl px-6'>
+            <div className='mb-8 flex items-center justify-between gap-4'>
+              <h2 className='text-2xl font-black text-slate-950 sm:text-3xl'>More Detailing Packages</h2>
+              <Link href='/services' className='text-sm font-semibold text-red-600 hover:text-red-700'>
+                View all →
+              </Link>
+            </div>
+            <div className='grid gap-6 md:grid-cols-3'>
+              {relatedServices.map((item) => (
+                <Link
+                  key={item._id}
+                  href={`/services/${item.slug || item._id}`}
+                  className='group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-red-300 hover:shadow-lg'
+                >
+                  <div className='h-44 overflow-hidden bg-slate-100'>
+                    <img
+                      src={item.image || fallbackServiceImage}
+                      alt={item.name}
+                      className='h-full w-full object-cover transition duration-500 group-hover:scale-105'
+                    />
+                  </div>
+                  <div className='p-5'>
+                    <div className='flex items-center justify-between text-xs text-slate-500'>
+                      <span>{item.duration}</span>
+                      <span className='font-bold text-red-600'>৳{Number(item.price || 0).toLocaleString()}</span>
+                    </div>
+                    <h3 className='mt-2 text-lg font-bold text-slate-950'>{item.name}</h3>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
   )
 }
 

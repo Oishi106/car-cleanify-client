@@ -1,189 +1,536 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Lock,
+  MapPin,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react'
 
-const serviceOptions = [
-  'Car wash lift',
-  'Hand car wash',
-  'Tunnel washes',
-  'Chemical car wash',
-  'Premium Detailing',
-  'Ceramic Coating'
+const timeSlots = ['9:00 AM', '11:00 AM', '1:00 PM', '3:00 PM', '5:00 PM']
+
+const paymentMethods = [
+  { id: 'cod', label: 'Cash on Service' },
+  { id: 'bkash', label: 'bKash' },
+  { id: 'nagad', label: 'Nagad' },
+  { id: 'card', label: 'Card' },
+  { id: 'bank', label: 'Bank Transfer' }
 ]
 
-const initialForm = {
-  fullName: '',                          
-  email: '',
-  phone: '',
-  service: 'Hand car wash',
-  vehicle: '',
-  date: '',
-  time: '',
-  notes: ''
-}
+const fallbackImage =
+  'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=900&q=80'
 
-const BookingPage = () => {
-  const [formData, setFormData] = useState(initialForm)
-  const [submitted, setSubmitted] = useState(false)
+const BookingContent = () => {
+  const searchParams = useSearchParams()
+  const requestedService = searchParams?.get('service') || ''
+  const { data: session, status } = useSession()
+
+  const [services, setServices] = useState([])
+  const [loadingServices, setLoadingServices] = useState(true)
+  const [selectedServiceId, setSelectedServiceId] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [createdOrder, setCreatedOrder] = useState(null)
+
+  const [formData, setFormData] = useState({
+    fullName: '',
+    phone: '',
+    street: '',
+    city: 'Dhaka',
+    vehicle: '',
+    scheduledDate: '',
+    scheduledTime: '11:00 AM',
+    paymentMethod: 'cod',
+    notes: ''
+  })
+
+  const backendUrl = useMemo(() => {
+    const value = process.env.NEXT_PUBLIC_BACKEND_URL
+    return value ? value.replace(/\/$/, '') : ''
+  }, [])
+
+  useEffect(() => {
+    if (session?.user?.name && !formData.fullName) {
+      setFormData((prev) => ({ ...prev, fullName: session.user.name }))
+    }
+  }, [session?.user?.name, formData.fullName])
+
+  useEffect(() => {
+    const fetchServices = async () => {
+      try {
+        if (!backendUrl) {
+          throw new Error('Backend URL is not configured')
+        }
+
+        const res = await fetch(`${backendUrl}/api/products?limit=50`)
+        const data = await res.json()
+        const list = data?.products || []
+        setServices(list)
+
+        if (list.length > 0) {
+          const match = list.find(
+            (item) =>
+              item._id === requestedService ||
+              item.slug === requestedService ||
+              item.name?.toLowerCase() === requestedService.toLowerCase()
+          )
+          setSelectedServiceId((match || list[0])._id)
+        }
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : 'Could not load services')
+      } finally {
+        setLoadingServices(false)
+      }
+    }
+
+    fetchServices()
+  }, [backendUrl, requestedService])
+
+  const selectedService = useMemo(
+    () => services.find((item) => item._id === selectedServiceId) || null,
+    [services, selectedServiceId]
+  )
 
   const handleChange = (event) => {
-    const { name, value } = event.target               
+    const { name, value } = event.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    setSubmitted(true)
-    setFormData(initialForm)
-    setTimeout(() => setSubmitted(false), 3000)
+
+    if (!session?.user?.accessToken) {
+      setErrorMessage('Please sign in to confirm your booking.')
+      return
+    }
+
+    if (!selectedService) {
+      setErrorMessage('Please select a service package.')
+      return
+    }
+
+    setSubmitting(true)
+    setErrorMessage('')
+
+    try {
+      const combinedNote = [
+        formData.vehicle ? `Vehicle: ${formData.vehicle}` : '',
+        formData.notes.trim()
+      ]
+        .filter(Boolean)
+        .join(' | ')
+
+      const response = await fetch(`${backendUrl}/api/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.user.accessToken}`
+        },
+        body: JSON.stringify({
+          items: [{ product: selectedService._id, quantity: 1 }],
+          scheduledDate: formData.scheduledDate,
+          scheduledTime: formData.scheduledTime,
+          paymentMethod: formData.paymentMethod,
+          address: {
+            fullName: formData.fullName.trim(),
+            phone: formData.phone.trim(),
+            street: formData.street.trim(),
+            city: formData.city.trim(),
+            country: 'Bangladesh'
+          },
+          note: combinedNote
+        })
+      })
+
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(payload?.message || 'Booking submission failed')
+      }
+
+      setCreatedOrder(payload?.order || null)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
+  const effectivePrice = selectedService
+    ? selectedService.discountPrice > 0
+      ? selectedService.discountPrice
+      : selectedService.price
+    : 0
+
   return (
-    <>
-      <section className='pt-28 pb-16 bg-slate-950 text-white'>
-        <div className='max-w-7xl mx-auto px-6 grid gap-10 lg:grid-cols-[1.1fr_0.9fr] items-center'>
-          <div>
-            <p className='uppercase tracking-[0.35em] text-sm text-red-300 mb-4'>Booking</p>
-            <h1 className='text-5xl md:text-7xl font-bold leading-tight mb-6'>Book your service in a few quick steps.</h1>
-            <p className='text-lg text-slate-300 max-w-2xl'>
-              Choose a service, select a time, and tell us what your vehicle needs. We will confirm everything with you after submission.
+    <div className='min-h-screen bg-slate-50 text-slate-900'>
+      {/* Signature Full-Bleed Hero Section */}
+      <div
+        className='relative flex min-h-[70vh] w-full items-center pt-24 pb-16'
+        style={{
+          backgroundImage: 'url(/servicehero.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
+        }}
+      >
+        <div className='absolute inset-0 bg-black/50' />
+        <div className='relative z-10 mx-auto grid w-full max-w-7xl items-center gap-8 px-6 lg:grid-cols-[1.2fr_0.8fr]'>
+          <div className='max-w-2xl'>
+            <span className='mb-4 inline-flex items-center gap-2 rounded-full bg-red-500 px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-white'>
+              <Sparkles size={13} />
+              Live Bay Reservation
+            </span>
+            <h1 className='mb-6 text-5xl font-bold leading-tight text-white lg:text-7xl'>
+              Book Service
+            </h1>
+            <div className='mb-6 h-1 w-20 bg-red-500' />
+            <p className='text-xl leading-relaxed text-gray-200'>
+              Pick your detailing package, reserve an arrival slot, and track live status updates straight from your dashboard.
             </p>
           </div>
 
-          <div className='rounded-4xl bg-white/5 border border-white/10 p-6'>
-            <div className='grid gap-4 sm:grid-cols-2'>
-              <div className='rounded-3xl bg-white/10 p-5'>
-                <p className='text-sm uppercase tracking-[0.2em] text-red-300 mb-2'>Support</p>
-                <p className='font-semibold'>+880 1812-456789</p>
-              </div>
-              <div className='rounded-3xl bg-white/10 p-5'>
-                <p className='text-sm uppercase tracking-[0.2em] text-red-300 mb-2'>Email</p>
-                <p className='font-semibold'>support@carcleanify.com</p>
-              </div>
+          <div className='grid gap-4 rounded-3xl border border-white/15 bg-black/45 p-5 text-white backdrop-blur-xl sm:grid-cols-2'>
+            <div className='rounded-2xl border border-white/10 bg-white/10 p-4'>
+              <p className='text-xs font-semibold uppercase tracking-[0.2em] text-red-300'>Hotline</p>
+              <p className='mt-2 font-bold text-white'>+880 1812-456789</p>
+            </div>
+            <div className='rounded-2xl border border-white/10 bg-white/10 p-4'>
+              <p className='text-xs font-semibold uppercase tracking-[0.2em] text-red-300'>Concierge</p>
+              <p className='mt-2 font-bold text-white'>support@carcleanify.com</p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section className='py-20 bg-white'>
-        <div className='max-w-5xl mx-auto px-6'>
-          <form onSubmit={handleSubmit} className='rounded-4xl border border-slate-200 bg-slate-50 p-8 md:p-10 shadow-sm'>
-            <div className='grid gap-6 md:grid-cols-2'>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Full name</label>
-                <input
-                  name='fullName'
-                  value={formData.fullName}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                  placeholder='Enter your name'
-                />
+      {/* Bright 2026 Booking Form + Summary */}
+      <section className='py-14'>
+        <div className='mx-auto max-w-7xl px-6'>
+          {status === 'unauthenticated' ? (
+            <div className='mx-auto max-w-2xl rounded-[32px] border border-slate-200 bg-white p-10 text-center shadow-xl shadow-slate-200/70'>
+              <div className='mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500'>
+                <Lock size={24} />
               </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Email</label>
-                <input
-                  type='email'
-                  name='email'
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                  placeholder='Enter your email'
-                />
-              </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Phone</label>
-                <input
-                  type='tel'
-                  name='phone'
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                  placeholder='Enter your phone number'
-                />
-              </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Vehicle type</label>
-                <input
-                  name='vehicle'
-                  value={formData.vehicle}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                  placeholder='Sedan, SUV, van, etc.'
-                />
-              </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Service</label>
-                <select
-                  name='service'
-                  value={formData.service}
-                  onChange={handleChange}
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                >
-                  {serviceOptions.map((service) => (
-                    <option key={service} value={service}>{service}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Date</label>
-                <input
-                  type='date'
-                  name='date'
-                  value={formData.date}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                />
-              </div>
-              <div>
-                <label className='mb-2 block text-sm font-semibold text-slate-700'>Time</label>
-                <input
-                  type='time'
-                  name='time'
-                  value={formData.time}
-                  onChange={handleChange}
-                  required
-                  className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                />
-              </div>
-            </div>
-
-            <div className='mt-6'>
-              <label className='mb-2 block text-sm font-semibold text-slate-700'>Special notes</label>
-              <textarea
-                name='notes'
-                value={formData.notes}
-                onChange={handleChange}
-                rows='6'
-                className='w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-red-500'
-                placeholder='Tell us about paint condition, stains, or any special requests'
-              />
-            </div>
-
-            <div className='mt-8 flex flex-col gap-4 sm:flex-row'>
-              <button type='submit' className='inline-flex justify-center rounded-full bg-red-500 px-8 py-4 font-semibold text-white transition hover:bg-red-600'>
-                Confirm booking
-              </button>
-              <Link href='/services' className='inline-flex justify-center rounded-full border border-slate-300 px-8 py-4 font-semibold text-slate-700 transition hover:border-red-500 hover:text-red-500'>
-                Back to services
+              <h2 className='text-3xl font-black text-slate-950'>Member Sign-In Required</h2>
+              <p className='mt-3 text-sm leading-relaxed text-slate-600'>
+                Please sign in before submitting a booking so we can attach the reservation to your account and show live status tracking.
+              </p>
+              <Link
+                href={`/login?callbackUrl=${encodeURIComponent(
+                  requestedService ? `/services/booking?service=${requestedService}` : '/services/booking'
+                )}`}
+                className='mt-7 inline-flex rounded-full bg-linear-to-r from-red-600 to-orange-500 px-8 py-3.5 text-sm font-bold text-white transition hover:opacity-95'
+              >
+                Sign in to Continue
               </Link>
             </div>
-
-            {submitted && (
-              <div className='mt-6 rounded-2xl border border-green-500 bg-green-50 px-4 py-3 text-green-700'>
-                Your booking request has been submitted. We will contact you shortly.
+          ) : createdOrder ? (
+            <div className='mx-auto max-w-2xl rounded-[32px] border border-emerald-200 bg-white p-10 text-center shadow-xl shadow-emerald-100/60'>
+              <div className='mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600'>
+                <CheckCircle2 size={32} />
               </div>
-            )}
-          </form>
+              <p className='text-xs font-bold uppercase tracking-[0.28em] text-emerald-600'>Booking Confirmed</p>
+              <h2 className='mt-3 text-3xl font-black text-slate-950'>Your bay slot is reserved!</h2>
+              <p className='mt-3 text-sm text-slate-600'>
+                Saved to database · Order ID: <span className='font-mono font-bold text-slate-950'>{createdOrder._id}</span>
+              </p>
+              <div className='mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-left text-sm sm:grid-cols-2'>
+                <div>
+                  <p className='text-xs text-slate-500'>Date & Time</p>
+                  <p className='mt-1 font-semibold text-slate-950'>
+                    {new Date(createdOrder.scheduledDate).toLocaleDateString()} at {createdOrder.scheduledTime}
+                  </p>
+                </div>
+                <div>
+                  <p className='text-xs text-slate-500'>Total Payable</p>
+                  <p className='mt-1 font-semibold text-slate-950'>
+                    ৳{Number(createdOrder.totalPrice || 0).toLocaleString()} ({createdOrder.paymentMethod?.toUpperCase()})
+                  </p>
+                </div>
+              </div>
+              <div className='mt-8 flex flex-wrap justify-center gap-4'>
+                <Link
+                  href='/dashboard/my-bookings'
+                  className='rounded-full bg-slate-950 px-7 py-3 text-sm font-bold text-white transition hover:bg-red-600'
+                >
+                  View My Bookings
+                </Link>
+                <button
+                  type='button'
+                  onClick={() => setCreatedOrder(null)}
+                  className='rounded-full border border-slate-300 px-7 py-3 text-sm font-semibold text-slate-800 transition hover:border-slate-900'
+                >
+                  Book Another Service
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className='grid items-start gap-8 lg:grid-cols-[1.35fr_0.65fr]'>
+              <form
+                onSubmit={handleSubmit}
+                className='space-y-6 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm sm:p-9'
+              >
+                {errorMessage && (
+                  <div className='rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700'>
+                    {errorMessage}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor='service-select' className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Select Detailing Package
+                  </label>
+                  <select
+                    id='service-select'
+                    value={selectedServiceId}
+                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                    disabled={loadingServices}
+                    required
+                    className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-red-500 focus:bg-white'
+                  >
+                    {loadingServices ? (
+                      <option>Loading services...</option>
+                    ) : (
+                      services.map((item) => (
+                        <option key={item._id} value={item._id}>
+                          {item.name} — ৳{Number(item.discountPrice > 0 ? item.discountPrice : item.price).toLocaleString()} ({item.duration})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className='grid gap-5 md:grid-cols-2'>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Full Name
+                    </label>
+                    <input
+                      name='fullName'
+                      value={formData.fullName}
+                      onChange={handleChange}
+                      required
+                      placeholder='Your full name'
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Phone Number
+                    </label>
+                    <input
+                      type='tel'
+                      name='phone'
+                      value={formData.phone}
+                      onChange={handleChange}
+                      required
+                      placeholder='+880 1XXXXXXXXX'
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Street / Service Location
+                    </label>
+                    <input
+                      name='street'
+                      value={formData.street}
+                      onChange={handleChange}
+                      required
+                      placeholder='House, Road, Area'
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      City
+                    </label>
+                    <input
+                      name='city'
+                      value={formData.city}
+                      onChange={handleChange}
+                      required
+                      placeholder='Dhaka, Chattogram...'
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Vehicle Model / Type
+                    </label>
+                    <input
+                      name='vehicle'
+                      value={formData.vehicle}
+                      onChange={handleChange}
+                      required
+                      placeholder='e.g. Toyota Crown / SUV'
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                  <div>
+                    <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Preferred Date
+                    </label>
+                    <input
+                      type='date'
+                      name='scheduledDate'
+                      min={new Date().toISOString().split('T')[0]}
+                      value={formData.scheduledDate}
+                      onChange={handleChange}
+                      required
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-red-500 focus:bg-white'
+                    />
+                  </div>
+                </div>
+
+                {/* Time Slot Pills */}
+                <div>
+                  <p className='mb-3 text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Arrival Time Slot
+                  </p>
+                  <div className='flex flex-wrap gap-2.5'>
+                    {timeSlots.map((slot) => (
+                      <button
+                        key={slot}
+                        type='button'
+                        onClick={() => setFormData((prev) => ({ ...prev, scheduledTime: slot }))}
+                        className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                          formData.scheduledTime === slot
+                            ? 'border-red-500 bg-red-500 text-white shadow-md shadow-red-500/20'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Payment Method Pills */}
+                <div>
+                  <p className='mb-3 text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Payment Method
+                  </p>
+                  <div className='flex flex-wrap gap-2.5'>
+                    {paymentMethods.map((method) => (
+                      <button
+                        key={method.id}
+                        type='button'
+                        onClick={() => setFormData((prev) => ({ ...prev, paymentMethod: method.id }))}
+                        className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                          formData.paymentMethod === method.id
+                            ? 'border-slate-950 bg-slate-950 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        {method.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className='mb-2 block text-xs font-bold uppercase tracking-wider text-slate-600'>
+                    Special Instructions (Optional)
+                  </label>
+                  <textarea
+                    name='notes'
+                    rows={3}
+                    value={formData.notes}
+                    onChange={handleChange}
+                    placeholder='Mention stain spots, pet hair, or gate entry instructions...'
+                    className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:bg-white'
+                  />
+                </div>
+
+                <button
+                  type='submit'
+                  disabled={submitting || loadingServices}
+                  className='w-full rounded-full bg-linear-to-r from-red-600 to-orange-500 px-8 py-4 text-sm font-bold tracking-wide text-white shadow-lg shadow-red-500/25 transition hover:opacity-95 disabled:opacity-60'
+                >
+                  {submitting ? 'Confirming Reservation...' : 'Confirm Booking'}
+                </button>
+              </form>
+
+              {/* Bright Order Summary Sidebar */}
+              <aside className='sticky top-28 space-y-5 rounded-[32px] border border-slate-200 bg-white p-6 shadow-sm'>
+                <p className='text-xs font-bold uppercase tracking-[0.25em] text-red-500'>Order Summary</p>
+
+                {selectedService ? (
+                  <>
+                    <div className='overflow-hidden rounded-2xl border border-slate-200 bg-slate-100'>
+                      <img
+                        src={selectedService.image || fallbackImage}
+                        alt={selectedService.name}
+                        className='h-44 w-full object-cover'
+                      />
+                    </div>
+                    <div>
+                      <h2 className='text-xl font-black text-slate-950'>{selectedService.name}</h2>
+                      <p className='mt-1 text-xs leading-relaxed text-slate-600'>{selectedService.description}</p>
+                    </div>
+                    <div className='space-y-3 border-t border-slate-200 pt-4 text-sm'>
+                      <div className='flex items-center justify-between text-slate-600'>
+                        <span className='inline-flex items-center gap-2'>
+                          <Clock size={15} className='text-red-500' /> Duration
+                        </span>
+                        <span className='font-semibold text-slate-950'>{selectedService.duration}</span>
+                      </div>
+                      <div className='flex items-center justify-between text-slate-600'>
+                        <span className='inline-flex items-center gap-2'>
+                          <Calendar size={15} className='text-red-500' /> Slot
+                        </span>
+                        <span className='font-semibold text-slate-950'>
+                          {formData.scheduledDate || 'Select date'} · {formData.scheduledTime}
+                        </span>
+                      </div>
+                      <div className='flex items-center justify-between text-slate-600'>
+                        <span className='inline-flex items-center gap-2'>
+                          <MapPin size={15} className='text-red-500' /> City
+                        </span>
+                        <span className='font-semibold text-slate-950'>{formData.city || 'Dhaka'}</span>
+                      </div>
+                      <div className='flex items-center justify-between text-slate-600'>
+                        <span className='inline-flex items-center gap-2'>
+                          <CreditCard size={15} className='text-red-500' /> Payment
+                        </span>
+                        <span className='font-semibold uppercase text-slate-950'>{formData.paymentMethod}</span>
+                      </div>
+                    </div>
+                    <div className='flex items-baseline justify-between border-t border-slate-200 pt-4'>
+                      <span className='text-sm font-medium text-slate-500'>Total Estimate</span>
+                      <span className='text-3xl font-black text-slate-950'>
+                        ৳{Number(effectivePrice).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <p className='text-sm text-slate-500'>Select a package to see your estimate.</p>
+                )}
+
+                <div className='flex items-start gap-2.5 rounded-2xl bg-emerald-50 p-4 text-xs font-medium text-emerald-900'>
+                  <ShieldCheck size={16} className='mt-0.5 shrink-0 text-emerald-600' />
+                  <span>Free rescheduling or cancellation directly from your Member Dashboard before service begins.</span>
+                </div>
+              </aside>
+            </div>
+          )}
         </div>
       </section>
-    </>
+    </div>
   )
 }
+
+const BookingPage = () => (
+  <Suspense fallback={<div className='min-h-screen bg-slate-50' />}>
+    <BookingContent />
+  </Suspense>
+)
 
 export default BookingPage

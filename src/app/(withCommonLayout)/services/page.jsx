@@ -261,7 +261,7 @@ const ServicesPage = () => {
                         View Details
                       </Link>
                       <Link
-                        href='/services/booking'
+                        href={`/services/booking?service=${servicePath}`}
                         onClick={(e) => e.stopPropagation()}
                         className='px-4 py-2.5 border border-red-200 text-red-500 rounded-lg hover:bg-red-50 transition text-sm font-semibold'
                       >

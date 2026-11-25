@@ -18,7 +18,7 @@ export async function middleware(request) {
     }
   }
 
-  if (pathname.startsWith('/dashboard') && !token) {
+  if ((pathname.startsWith('/dashboard') || pathname.startsWith('/services/booking')) && !token) {
     const url = new URL('/login', request.url)
     url.searchParams.set('callbackUrl', pathname + search)
     return NextResponse.redirect(url)
@@ -28,5 +28,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*']
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/services/booking/:path*']
 }
