@@ -1,19 +1,24 @@
 'use client'
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { io } from 'socket.io-client'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useSession } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 import {
   Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   Lock,
   MapPin,
   ShieldCheck,
   Sparkles
 } from 'lucide-react'
+import { resolveCatalogImage } from '@/lib/resolveImage'
+import { startStripeCheckout } from '@/lib/stripeCheckout'
+import { downloadOrderInvoice } from '@/lib/invoicePdf'
 
 const timeSlots = ['9:00 AM', '11:00 AM', '1:00 PM', '3:00 PM', '5:00 PM']
 
@@ -21,7 +26,7 @@ const paymentMethods = [
   { id: 'cod', label: 'Cash on Service' },
   { id: 'bkash', label: 'bKash' },
   { id: 'nagad', label: 'Nagad' },
-  { id: 'card', label: 'Card' },
+  { id: 'card', label: 'Card (Stripe Online)' },
   { id: 'bank', label: 'Bank Transfer' }
 ]
 
@@ -40,17 +45,19 @@ const BookingContent = () => {
   const [errorMessage, setErrorMessage] = useState('')
   const [createdOrder, setCreatedOrder] = useState(null)
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     fullName: '',
     phone: '',
     street: '',
     city: 'Dhaka',
     vehicle: '',
-    scheduledDate: '',
+    scheduledDate: new Date().toISOString().split('T')[0],
     scheduledTime: '11:00 AM',
     paymentMethod: 'cod',
     notes: ''
-  })
+  }))
+  const [slotAvailability, setSlotAvailability] = useState([])
+  const [loadingSlots, setLoadingSlots] = useState(false)
 
   const backendUrl = useMemo(() => {
     const value = process.env.NEXT_PUBLIC_BACKEND_URL
@@ -93,6 +100,57 @@ const BookingContent = () => {
 
     fetchServices()
   }, [backendUrl, requestedService])
+
+  const fetchAvailability = useCallback(
+    async (dateValue) => {
+      if (!backendUrl || !dateValue) return
+      setLoadingSlots(true)
+      try {
+        const res = await fetch(
+          `${backendUrl}/api/orders/availability?date=${encodeURIComponent(dateValue)}`
+        )
+        const payload = await res.json().catch(() => null)
+        if (res.ok && Array.isArray(payload?.slots)) {
+          setSlotAvailability(payload.slots)
+          setFormData((prev) => {
+            const currentSlot = payload.slots.find((s) => s.time === prev.scheduledTime)
+            if (currentSlot && !currentSlot.isFull) return prev
+            const firstAvailable = payload.slots.find((s) => !s.isFull)
+            return { ...prev, scheduledTime: firstAvailable ? firstAvailable.time : '' }
+          })
+        }
+      } catch {
+        // Keep default slots visible if availability check fails transiently
+      } finally {
+        setLoadingSlots(false)
+      }
+    },
+    [backendUrl]
+  )
+
+  useEffect(() => {
+    if (formData.scheduledDate) {
+      fetchAvailability(formData.scheduledDate)
+    }
+  }, [fetchAvailability, formData.scheduledDate])
+
+  useEffect(() => {
+    const token = session?.user?.accessToken
+    if (!backendUrl || !token || !formData.scheduledDate) return undefined
+
+    const socket = io(backendUrl, {
+      auth: { token },
+      transports: ['websocket', 'polling']
+    })
+
+    socket.on('slots:updated', (payload) => {
+      if (!payload?.date || payload.date === formData.scheduledDate) {
+        fetchAvailability(formData.scheduledDate)
+      }
+    })
+
+    return () => socket.disconnect()
+  }, [backendUrl, fetchAvailability, formData.scheduledDate, session?.user?.accessToken])
 
   const selectedService = useMemo(
     () => services.find((item) => item._id === selectedServiceId) || null,
@@ -151,8 +209,33 @@ const BookingContent = () => {
       })
 
       const payload = await response.json().catch(() => null)
+      if (response.status === 401) {
+        await signOut({ callbackUrl: '/login?expired=1&callbackUrl=%2Fservices%2Fbooking' })
+        return
+      }
       if (!response.ok) {
+        if (response.status === 409 && formData.scheduledDate) {
+          fetchAvailability(formData.scheduledDate)
+        }
         throw new Error(payload?.message || 'Booking submission failed')
+      }
+
+      if (formData.paymentMethod === 'card' && payload?.order?._id) {
+        try {
+          const checkout = await startStripeCheckout({
+            backendUrl,
+            token: session.user.accessToken,
+            orderId: payload.order._id
+          })
+          window.location.assign(checkout.url)
+          return
+        } catch (stripeErr) {
+          setErrorMessage(
+            stripeErr instanceof Error
+              ? `${stripeErr.message} Your booking was saved — you can pay anytime from My Bookings.`
+              : 'Stripe checkout unavailable. Your booking was saved.'
+          )
+        }
       }
 
       setCreatedOrder(payload?.order || null)
@@ -255,9 +338,17 @@ const BookingContent = () => {
                 </div>
               </div>
               <div className='mt-8 flex flex-wrap justify-center gap-4'>
+                <button
+                  type='button'
+                  onClick={() => downloadOrderInvoice(createdOrder, session?.user?.email)}
+                  className='inline-flex items-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-6 py-3 text-sm font-bold text-white transition hover:opacity-95'
+                >
+                  <Download size={16} />
+                  Download PDF Invoice
+                </button>
                 <Link
                   href='/dashboard/my-bookings'
-                  className='rounded-full bg-slate-950 px-7 py-3 text-sm font-bold text-white transition hover:bg-red-600'
+                  className='rounded-full bg-slate-950 px-7 py-3 text-sm font-bold text-white transition hover:bg-slate-800'
                 >
                   View My Bookings
                 </Link>
@@ -269,6 +360,11 @@ const BookingContent = () => {
                   Book Another Service
                 </button>
               </div>
+              {errorMessage && (
+                <p className='mt-4 rounded-2xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800'>
+                  {errorMessage}
+                </p>
+              )}
             </div>
           ) : (
             <div className='grid items-start gap-8 lg:grid-cols-[1.35fr_0.65fr]'>
@@ -389,27 +485,62 @@ const BookingContent = () => {
                   </div>
                 </div>
 
-                {/* Time Slot Pills */}
+                {/* Time Slot Pills with Live Bay Availability */}
                 <div>
-                  <p className='mb-3 text-xs font-bold uppercase tracking-wider text-slate-600'>
-                    Arrival Time Slot
-                  </p>
-                  <div className='flex flex-wrap gap-2.5'>
-                    {timeSlots.map((slot) => (
-                      <button
-                        key={slot}
-                        type='button'
-                        onClick={() => setFormData((prev) => ({ ...prev, scheduledTime: slot }))}
-                        className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                          formData.scheduledTime === slot
-                            ? 'border-red-500 bg-red-500 text-white shadow-md shadow-red-500/20'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
+                  <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+                    <p className='text-xs font-bold uppercase tracking-wider text-slate-600'>
+                      Arrival Time Slot
+                    </p>
+                    <span className='text-[11px] font-semibold text-slate-400'>
+                      {loadingSlots ? 'Checking studio bays...' : 'Live studio bay availability'}
+                    </span>
                   </div>
+                  <div className='flex flex-wrap gap-2.5'>
+                    {timeSlots.map((slot) => {
+                      const info = slotAvailability.find((item) => item.time === slot)
+                      const isFull = Boolean(info?.isFull)
+                      const remaining = typeof info?.remaining === 'number' ? info.remaining : null
+                      const isSelected = formData.scheduledTime === slot && !isFull
+
+                      return (
+                        <button
+                          key={slot}
+                          type='button'
+                          disabled={isFull}
+                          onClick={() => setFormData((prev) => ({ ...prev, scheduledTime: slot }))}
+                          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                            isFull
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-75'
+                              : isSelected
+                                ? 'border-red-500 bg-red-500 text-white shadow-md shadow-red-500/20'
+                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <span>{slot}</span>
+                          {remaining !== null && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                isFull
+                                  ? 'bg-rose-100 text-rose-600'
+                                  : isSelected
+                                    ? 'bg-white/20 text-white'
+                                    : remaining === 1
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {isFull ? 'Full' : `${remaining} left`}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {slotAvailability.length > 0 && slotAvailability.every((s) => s.isFull) && (
+                    <p className='mt-2.5 text-xs font-semibold text-rose-600'>
+                      All bays on this date are booked. Please select another preferred date.
+                    </p>
+                  )}
                 </div>
 
                 {/* Payment Method Pills */}
@@ -433,6 +564,11 @@ const BookingContent = () => {
                       </button>
                     ))}
                   </div>
+                  {formData.paymentMethod === 'card' && (
+                    <p className='mt-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs font-semibold text-indigo-800'>
+                      Powered by Stripe — Clicking below redirects you to Stripe&apos;s official checkout page to pay securely by card.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -451,10 +587,16 @@ const BookingContent = () => {
 
                 <button
                   type='submit'
-                  disabled={submitting || loadingServices}
+                  disabled={submitting || loadingServices || !formData.scheduledTime}
                   className='w-full rounded-full bg-linear-to-r from-red-600 to-orange-500 px-8 py-4 text-sm font-bold tracking-wide text-white shadow-lg shadow-red-500/25 transition hover:opacity-95 disabled:opacity-60'
                 >
-                  {submitting ? 'Confirming Reservation...' : 'Confirm Booking'}
+                  {submitting
+                    ? formData.paymentMethod === 'card'
+                      ? 'Opening Stripe Checkout...'
+                      : 'Confirming Reservation...'
+                    : formData.paymentMethod === 'card'
+                      ? `Pay with Stripe & Confirm (৳${Number(effectivePrice || 0).toLocaleString()})`
+                      : 'Confirm Booking'}
                 </button>
               </form>
 
@@ -466,7 +608,7 @@ const BookingContent = () => {
                   <>
                     <div className='overflow-hidden rounded-2xl border border-slate-200 bg-slate-100'>
                       <img
-                        src={selectedService.image || fallbackImage}
+                        src={resolveCatalogImage(selectedService.image, selectedService.name, fallbackImage)}
                         alt={selectedService.name}
                         className='h-44 w-full object-cover'
                       />

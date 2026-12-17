@@ -1,124 +1,181 @@
-import React from 'react'
+'use client'
+
+import React, { useState } from 'react'
 import Link from 'next/link'
+import { ArrowRight, CheckCircle2, Mail, MapPin, Phone, Sparkles } from 'lucide-react'
+
+const exploreLinks = [
+  { label: 'About Us', href: '/about' },
+  { label: 'All Services', href: '/services' },
+  { label: 'Book Appointment', href: '/services/booking' },
+  { label: 'CarCare Shop', href: '/shop' },
+  { label: 'Detailing Blog', href: '/blog' }
+]
+
+const quickLinks = [
+  { label: 'Pricing Plans', href: '/pricing' },
+  { label: 'Our Specialists', href: '/team' },
+  { label: 'Our Story', href: '/history' },
+  { label: 'General FAQ', href: '/faq' },
+  { label: 'Contact Support', href: '/contact' }
+]
 
 const Footer = () => {
-  return (
-    <footer className='bg-slate-900 text-gray-300'>
-      {/* Main Footer Content */}
-      <div className='max-w-7xl mx-auto px-6 py-20'>
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12'>
+  const [email, setEmail] = useState('')
+  const [subscribed, setSubscribed] = useState(false)
 
-          {/* Logo & Contact Info */}
+  const handleSubscribe = (event) => {
+    event.preventDefault()
+    if (!email.trim()) return
+    setSubscribed(true)
+    setEmail('')
+    window.setTimeout(() => setSubscribed(false), 3500)
+  }
+
+  const renderAnimatedLink = (item) => (
+    <li key={item.href}>
+      <Link
+        href={item.href}
+        className='group inline-flex items-center gap-2 text-slate-400 transition-all duration-300 hover:translate-x-1.5 hover:text-white'
+      >
+        <span className='h-0.5 w-0 rounded-full bg-linear-to-r from-red-500 to-orange-400 transition-all duration-300 group-hover:w-3.5' />
+        <span className='relative'>
+          {item.label}
+          <span className='absolute -bottom-0.5 left-0 h-px w-0 bg-linear-to-r from-red-500/80 to-orange-400/80 transition-all duration-300 group-hover:w-full' />
+        </span>
+      </Link>
+    </li>
+  )
+
+  return (
+    <footer className='relative overflow-hidden border-t border-white/10 bg-[#090c14] text-slate-300'>
+      <div className='pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-red-600/10 blur-[110px]' />
+      <div className='pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-orange-500/10 blur-[110px]' />
+
+      <div className='relative mx-auto max-w-7xl px-6 pb-10 pt-16'>
+        <div className='grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-[1.2fr_0.8fr_0.8fr_1.1fr]'>
+          {/* Brand & Contact Info */}
           <div>
-            <div className='flex items-center gap-2 mb-8'>
+            <Link href='/' className='group mb-6 inline-flex items-center gap-3'>
               <img
                 src='/logo.png'
-                alt='Logo'
-                className='w-12 h-12 object-contain'
+                alt='CarCleanify Logo'
+                className='h-11 w-11 object-contain transition-transform duration-300 group-hover:scale-105'
               />
-              <span className='text-2xl font-bold text-white'>CarCleanify</span>
+              <div>
+                <span className='block text-xl font-black tracking-tight text-white'>CarCleanify</span>
+                <span className='inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.22em] text-red-400'>
+                  <Sparkles size={10} /> Detailing Studio
+                </span>
+              </div>
+            </Link>
+
+            <p className='mb-6 max-w-xs text-sm leading-relaxed text-slate-400'>
+              Studio-grade car washing, ceramic paint protection, and interior sanitization across Dhaka.
+            </p>
+
+            <div className='space-y-3 text-sm'>
+              <div className='flex items-start gap-3 text-slate-300'>
+                <MapPin size={17} className='mt-0.5 shrink-0 text-red-400' />
+                <span>Level 3, House 12, Road 7, Uttara, Dhaka</span>
+              </div>
+              <div className='flex items-center gap-3 text-slate-300'>
+                <Mail size={17} className='shrink-0 text-red-400' />
+                <a href='mailto:support@carcleanify.com' className='transition-colors duration-300 hover:text-white'>
+                  support@carcleanify.com
+                </a>
+              </div>
+              <div className='flex items-center gap-3 text-slate-300'>
+                <Phone size={17} className='shrink-0 text-red-400' />
+                <a href='tel:+8801812456789' className='transition-colors duration-300 hover:text-white'>
+                  +880 1812-456789
+                </a>
+              </div>
             </div>
-
-            <div className='space-y-4'>
-              <div className='flex items-start gap-3'>
-                <svg className='w-6 h-6 text-red-500 shrink-0 mt-1' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z' />
-                </svg>
-                <div>
-                  <p className='text-sm text-gray-400'>Address
-                    Level 3, House 12, Road 7
-                    Uttara, Dhaka </p>
-                </div>
-              </div>
-
-              <div className='flex items-center gap-3'>
-                <svg className='w-6 h-6 text-red-500' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z' />
-                </svg>
-                <p className='text-gray-400'>support@carcleanify.com</p>
-              </div>
-
-              <div className='flex items-center gap-3'>
-                <svg className='w-6 h-6 text-red-500' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z' />
-                </svg>
-                <p className='text-gray-400'>+880 1812-456789</p>
-              </div>
-            </div>
           </div>
 
-          {/* Our Info */}
+          {/* Company Links */}
           <div>
-            <h3 className='text-xl font-bold text-red-500 mb-6'>Our Info</h3>
-            <ul className='space-y-3'>
-              <li><Link href='/about' className='hover:text-red-500 transition'>About Us</Link></li>
-              <li><Link href='/services' className='hover:text-red-500 transition'>Our Services</Link></li>
-              <li><Link href='/services' className='hover:text-red-500 transition'>Service details</Link></li>
-              <li><Link href='/blog' className='hover:text-red-500 transition'>Blog</Link></li>
-              <li><Link href='/contact' className='hover:text-red-500 transition'>Contact us</Link></li>
-            </ul>
+            <h3 className='mb-5 text-xs font-bold uppercase tracking-[0.24em] text-white'>Explore</h3>
+            <ul className='space-y-3 text-sm'>{exploreLinks.map(renderAnimatedLink)}</ul>
           </div>
 
-          {/* Quick Links */}
+          {/* Support & Pages */}
           <div>
-            <h3 className='text-xl font-bold text-red-500 mb-6'>Quick Links</h3>
-            <ul className='space-y-3'>
-              <li><Link href='/finance' className='hover:text-red-500 transition'>Finance</Link></li>
-              <li><Link href='/compare' className='hover:text-red-500 transition'>Compare Vehicles</Link></li>
-              <li><Link href='/faq' className='hover:text-red-500 transition'>General FAQ</Link></li>
-              <li><Link href='/testimonial' className='hover:text-red-500 transition'>Testimonial</Link></li>
-            </ul>
+            <h3 className='mb-5 text-xs font-bold uppercase tracking-[0.24em] text-white'>Quick Links</h3>
+            <ul className='space-y-3 text-sm'>{quickLinks.map(renderAnimatedLink)}</ul>
           </div>
 
-          {/* Subscribe Us */}
+          {/* Newsletter & Socials */}
           <div>
-            <h3 className='text-xl font-bold text-red-500 mb-6'>Subscribe Us</h3>
+            <h3 className='mb-5 text-xs font-bold uppercase tracking-[0.24em] text-white'>Stay Updated</h3>
+            <p className='mb-4 text-sm leading-relaxed text-slate-400'>
+              Get seasonal car care checklists, ceramic coat offers, and studio updates.
+            </p>
 
-            <div className='flex mb-8'>
+            <form onSubmit={handleSubscribe} className='flex overflow-hidden rounded-full border border-white/15 bg-white/[0.05] p-1 transition focus-within:border-red-500/60'>
               <input
                 type='email'
-                placeholder='Email'
-                className='grow px-4 py-3 rounded-l-lg bg-blue-900 text-white placeholder-gray-500 focus:outline-none'
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder='Enter your email'
+                className='w-full bg-transparent px-4 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none'
               />
-              <button className='bg-red-500 hover:bg-red-600 text-white px-4 py-3 rounded-r-lg transition'>
-                <svg className='w-5 h-5' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
-                  <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M13 7l5 5m0 0l-5 5m5-5H6' />
-                </svg>
+              <button
+                type='submit'
+                aria-label='Subscribe'
+                className='inline-flex shrink-0 items-center justify-center rounded-full bg-linear-to-r from-red-600 to-orange-500 px-4 py-2 text-white transition-transform duration-300 hover:scale-105'
+              >
+                <ArrowRight size={17} />
               </button>
-            </div>
+            </form>
 
-            {/* Social Media Icons */}
-            <div className='flex gap-3'>
-              <a href='#' className='w-10 h-10 bg-blue-600 hover:bg-blue-700 rounded flex items-center justify-center transition'>
-                <svg className='w-5 h-5 text-white' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z' />
-                </svg>
-              </a>
-              <a href='#' className='w-10 h-10 bg-red-600 hover:bg-red-700 rounded flex items-center justify-center transition'>
-                <svg className='w-5 h-5 text-white' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zM5.838 12a6.162 6.162 0 1 1 12.324 0 6.162 6.162 0 0 1-12.324 0zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm4.965-10.322a1.44 1.44 0 1 1 2.881.001 1.44 1.44 0 0 1-2.881-.001z' />
-                </svg>
-              </a>
-              <a href='#' className='w-10 h-10 bg-blue-400 hover:bg-blue-500 rounded flex items-center justify-center transition'>
-                <svg className='w-5 h-5 text-white' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2s9 5 20 5a9.5 9.5 0 00-9-5.5c4.75 2.25 7-7 7-7a10.6 10.6 0 01-9-5.5z' />
-                </svg>
-              </a>
-              <a href='#' className='w-10 h-10 bg-red-600 hover:bg-red-700 rounded flex items-center justify-center transition'>
-                <svg className='w-5 h-5 text-white' fill='currentColor' viewBox='0 0 24 24'>
-                  <path d='M12 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm4.441 16.892c-2.102.144-6.784.144-8.883 0-2.276-.156-2.541-1.27-2.558-4.892.017-3.629.285-4.736 2.558-4.892 2.099-.144 6.782-.144 8.883 0 2.277.156 2.541 1.27 2.559 4.892-.018 3.629-.285 4.736-2.559 4.892zm-6.441-7.234l4.917 2.925-4.917 2.925v-5.85z' />
-                </svg>
-              </a>
+            {subscribed && (
+              <p className='mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-400'>
+                <CheckCircle2 size={14} /> Subscribed! Watch your inbox for detailing tips.
+              </p>
+            )}
+
+            <div className='mt-6 flex items-center gap-2.5'>
+              {[
+                { label: 'Facebook', href: '/contact', path: 'M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z' },
+                { label: 'Instagram', href: '/contact', path: 'M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zM5.838 12a6.162 6.162 0 1 1 12.324 0 6.162 6.162 0 0 1-12.324 0zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm4.965-10.322a1.44 1.44 0 1 1 2.881.001 1.44 1.44 0 0 1-2.881-.001z' },
+                { label: 'YouTube', href: '/contact', path: 'M12 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm4.441 16.892c-2.102.144-6.784.144-8.883 0-2.276-.156-2.541-1.27-2.558-4.892.017-3.629.285-4.736 2.558-4.892 2.099-.144 6.782-.144 8.883 0 2.277.156 2.541 1.27 2.559 4.892-.018 3.629-.285 4.736-2.559 4.892zm-6.441-7.234l4.917 2.925-4.917 2.925v-5.85z' }
+              ].map((social) => (
+                <Link
+                  key={social.label}
+                  href={social.href}
+                  aria-label={social.label}
+                  className='flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-300 transition-all duration-300 hover:-translate-y-1 hover:border-red-500/50 hover:bg-red-500 hover:text-white'
+                >
+                  <svg className='h-4 w-4' fill='currentColor' viewBox='0 0 24 24'>
+                    <path d={social.path} />
+                  </svg>
+                </Link>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Divider */}
-        <hr className='border-gray-700 my-12' />
-
-        {/* Copyright */}
-        <div className='text-center text-gray-400'>
-          <p>©2026 CarCleanify <span className='text-red-500'>❤</span> All rights reserved.</p>
+        <div className='mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-slate-500 sm:flex-row'>
+          <p>© 2026 CarCleanify. All rights reserved.</p>
+          <div className='flex items-center gap-6'>
+            {[
+              { label: 'Services', href: '/services' },
+              { label: 'Pricing', href: '/pricing' },
+              { label: 'Support', href: '/contact' }
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className='group relative text-slate-400 transition-colors duration-300 hover:text-white'
+              >
+                {item.label}
+                <span className='absolute -bottom-1 left-0 h-px w-0 bg-red-500 transition-all duration-300 group-hover:w-full' />
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

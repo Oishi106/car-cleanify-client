@@ -2,30 +2,37 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useSession } from 'next-auth/react'
+import { signOut, useSession } from 'next-auth/react'
 import {
   Calendar,
   ChevronDown,
   ChevronUp,
   Clock,
   CreditCard,
+  Download,
   MapPin,
   Package,
   Plus,
+  RefreshCw,
   XCircle
 } from 'lucide-react'
+import { resolveCatalogImage } from '@/lib/resolveImage'
+import { startStripeCheckout } from '@/lib/stripeCheckout'
+import { downloadOrderInvoice } from '@/lib/invoicePdf'
+import OrderProgressStepper from '@/components/shared/OrderProgressStepper'
+import { useOrderSocket } from '@/hooks/useOrderSocket'
+import { mergeCreatedOrder, mergeUpdatedOrder } from '@/lib/orderLiveUtils'
 
 const statusStyles = {
   pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  confirmed: 'bg-blue-50 text-blue-700 border-blue-200',
+  confirmed: 'bg-sky-50 text-sky-700 border-sky-200',
   'on-the-way': 'bg-indigo-50 text-indigo-700 border-indigo-200',
   'in-progress': 'bg-orange-50 text-orange-700 border-orange-200',
   completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   cancelled: 'bg-rose-50 text-rose-700 border-rose-200'
 }
 
-const fallbackItemImg =
-  'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=400&q=80'
+const fallbackItemImg = '/car1.png'
 
 const MyBookingsPage = () => {
   const { data: session, status: sessionStatus } = useSession()
@@ -34,6 +41,7 @@ const MyBookingsPage = () => {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
   const [cancellingId, setCancellingId] = useState('')
+  const [payingOrderId, setPayingOrderId] = useState('')
   const [expandedOrderIds, setExpandedOrderIds] = useState({})
 
   const backendUrl = useMemo(() => {
@@ -58,6 +66,10 @@ const MyBookingsPage = () => {
       })
 
       const payload = await response.json().catch(() => null)
+      if (response.status === 401) {
+        await signOut({ callbackUrl: '/login?expired=1&callbackUrl=%2Fdashboard%2Fmy-bookings' })
+        return
+      }
       if (!response.ok) {
         throw new Error(payload?.message || 'Failed to load bookings')
       }
@@ -78,6 +90,22 @@ const MyBookingsPage = () => {
     }
   }, [fetchMyOrders, sessionStatus])
 
+  const handleLiveCreated = useCallback(({ order }) => {
+    setOrders((prev) => mergeCreatedOrder(prev, order))
+  }, [])
+
+  const handleLiveUpdated = useCallback((payload) => {
+    setOrders((prev) => mergeUpdatedOrder(prev, payload))
+  }, [])
+
+  const { connected: liveConnected } = useOrderSocket({
+    backendUrl,
+    token: session?.user?.accessToken,
+    enabled: sessionStatus === 'authenticated',
+    onOrderCreated: handleLiveCreated,
+    onOrderStatusUpdated: handleLiveUpdated
+  })
+
   const handleCancelOrder = async (orderId) => {
     if (!session?.user?.accessToken) return
 
@@ -93,6 +121,10 @@ const MyBookingsPage = () => {
       })
 
       const payload = await response.json().catch(() => null)
+      if (response.status === 401) {
+        await signOut({ callbackUrl: '/login?expired=1&callbackUrl=%2Fdashboard%2Fmy-bookings' })
+        return
+      }
       if (!response.ok) {
         throw new Error(payload?.message || 'Could not cancel booking')
       }
@@ -106,6 +138,23 @@ const MyBookingsPage = () => {
       setError(err instanceof Error ? err.message : 'Cancellation failed')
     } finally {
       setCancellingId('')
+    }
+  }
+
+  const handlePayWithStripe = async (orderId) => {
+    if (!session?.user?.accessToken) return
+    setPayingOrderId(orderId)
+    setError('')
+    try {
+      const checkout = await startStripeCheckout({
+        backendUrl,
+        token: session.user.accessToken,
+        orderId
+      })
+      window.location.href = checkout.url
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start Stripe Checkout')
+      setPayingOrderId('')
     }
   }
 
@@ -127,28 +176,50 @@ const MyBookingsPage = () => {
   }, [orders, filter])
 
   return (
-    <div className='min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(220,38,38,0.08),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2f7_100%)] px-6 py-8 text-slate-900'>
-      <div className='mx-auto max-w-6xl space-y-6'>
-        {/* Header */}
-        <section className='flex flex-wrap items-center justify-between gap-4 rounded-[32px] border border-white/80 bg-white p-7 shadow-sm'>
+    <div className='min-h-screen bg-[#f4f6fa] text-slate-900'>
+      {/* Sticky Glass Top Command Bar */}
+      <header className='sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-6 py-4 backdrop-blur-xl'>
+        <div className='mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4'>
           <div>
-            <p className='text-xs font-bold uppercase tracking-[0.28em] text-red-500'>Reservations</p>
-            <h1 className='mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl'>
+            <p className='text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400'>
+              Member Studio / Reservations
+            </p>
+            <h1 className='text-xl font-black tracking-tight text-slate-950 sm:text-2xl'>
               My Bookings & Orders
             </h1>
-            <p className='mt-1 text-sm text-slate-600'>
-              Live bookings synced directly from your MongoDB account history.
-            </p>
           </div>
-          <Link
-            href='/services/booking'
-            className='inline-flex items-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-6 py-3 text-sm font-bold text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
-          >
-            <Plus size={17} />
-            New Booking
-          </Link>
-        </section>
 
+          <div className='flex items-center gap-2.5'>
+            <span
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold sm:inline-flex ${
+                liveConnected
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-white text-slate-500'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              {liveConnected ? 'Live Tracker' : 'Connecting...'}
+            </span>
+            <button
+              type='button'
+              onClick={fetchMyOrders}
+              className='inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-950'
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              Sync
+            </button>
+            <Link
+              href='/services/booking'
+              className='inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-5 py-2 text-xs font-bold text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
+            >
+              <Plus size={15} />
+              New Booking
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <div className='mx-auto max-w-6xl space-y-6 px-6 py-7'>
         {/* Filter Pills */}
         <div className='flex flex-wrap gap-2'>
           {[
@@ -163,7 +234,7 @@ const MyBookingsPage = () => {
               onClick={() => setFilter(tab.id)}
               className={`rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
                 filter === tab.id
-                  ? 'border-slate-950 bg-slate-950 text-white'
+                  ? 'border-slate-950 bg-slate-950 text-white shadow-xs'
                   : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
               }`}
             >
@@ -182,11 +253,11 @@ const MyBookingsPage = () => {
         {loading ? (
           <div className='space-y-4'>
             {[...Array(3)].map((_, idx) => (
-              <div key={idx} className='h-36 animate-pulse rounded-[28px] bg-white p-6 shadow-sm' />
+              <div key={idx} className='h-36 animate-pulse rounded-[28px] bg-white p-6 shadow-xs' />
             ))}
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className='rounded-[32px] border border-slate-200 bg-white p-12 text-center shadow-sm'>
+          <div className='rounded-[32px] border border-slate-200 bg-white p-12 text-center shadow-xs'>
             <h2 className='text-2xl font-black text-slate-950'>No bookings found</h2>
             <p className='mt-2 text-sm text-slate-600'>
               You haven&apos;t placed a booking in this category yet.
@@ -210,16 +281,17 @@ const MyBookingsPage = () => {
               return (
                 <article
                   key={order._id}
-                  className='rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-md'
+                  className='rounded-[28px] border border-slate-200/90 bg-white p-6 shadow-xs transition hover:shadow-md'
                 >
                   <div className='flex flex-col gap-5 md:flex-row md:items-center md:justify-between'>
                     <div className='flex items-start gap-4'>
                       <div className='h-20 w-24 shrink-0 overflow-hidden rounded-2xl bg-slate-100'>
                         <img
-                          src={firstItem?.image || fallbackItemImg}
+                          src={resolveCatalogImage(firstItem?.image, firstItem?.name, fallbackItemImg)}
                           alt={firstItem?.name || 'Service'}
                           className='h-full w-full object-cover'
                           onError={(e) => {
+                            e.currentTarget.onerror = null
                             e.currentTarget.src = fallbackItemImg
                           }}
                         />
@@ -227,11 +299,20 @@ const MyBookingsPage = () => {
                       <div>
                         <div className='flex flex-wrap items-center gap-2.5'>
                           <span
-                            className={`rounded-full border px-3 py-0.5 text-xs font-bold uppercase tracking-wider ${
+                            className={`rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                               statusStyles[order.status] || 'border-slate-200 bg-slate-100 text-slate-700'
                             }`}
                           >
                             {order.status}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              order.isPaid
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-slate-200 bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {order.isPaid ? 'Paid' : 'Unpaid'}
                           </span>
                           <span className='font-mono text-xs text-slate-400'>#{order._id.slice(-8)}</span>
                         </div>
@@ -278,12 +359,31 @@ const MyBookingsPage = () => {
 
                     <div className='flex flex-row items-center justify-between gap-4 border-t border-slate-100 pt-4 md:flex-col md:items-end md:border-t-0 md:pt-0'>
                       <div className='text-left md:text-right'>
-                        <p className='text-xs text-slate-400'>Total</p>
+                        <p className='text-[11px] font-bold uppercase tracking-wider text-slate-400'>Total</p>
                         <p className='text-2xl font-black text-slate-950'>
                           ৳{Number(order.totalPrice || 0).toLocaleString()}
                         </p>
                       </div>
                       <div className='flex flex-wrap items-center gap-2'>
+                        {!order.isPaid && order.status !== 'cancelled' && (
+                          <button
+                            type='button'
+                            disabled={payingOrderId === order._id}
+                            onClick={() => handlePayWithStripe(order._id)}
+                            className='inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-95 disabled:opacity-60'
+                          >
+                            <CreditCard size={14} />
+                            {payingOrderId === order._id ? 'Opening Stripe...' : 'Pay via Stripe'}
+                          </button>
+                        )}
+                        <button
+                          type='button'
+                          onClick={() => downloadOrderInvoice(order, session?.user?.email)}
+                          className='inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-950 hover:text-slate-950'
+                        >
+                          <Download size={14} />
+                          Invoice (PDF)
+                        </button>
                         {items.length > 0 && (
                           <button
                             type='button'
@@ -309,6 +409,9 @@ const MyBookingsPage = () => {
                     </div>
                   </div>
 
+                  {/* Live 5-Stage Progress Stepper */}
+                  <OrderProgressStepper status={order.status} />
+
                   {/* Expandable Itemized Products / Services List */}
                   {isExpanded && items.length > 0 && (
                     <div className='mt-5 border-t border-slate-100 pt-4'>
@@ -325,10 +428,11 @@ const MyBookingsPage = () => {
                               className='flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-3'
                             >
                               <img
-                                src={item.image || fallbackItemImg}
+                                src={resolveCatalogImage(item.image, item.name, fallbackItemImg)}
                                 alt={item.name}
                                 className='h-12 w-12 shrink-0 rounded-xl object-cover'
                                 onError={(e) => {
+                                  e.currentTarget.onerror = null
                                   e.currentTarget.src = fallbackItemImg
                                 }}
                               />

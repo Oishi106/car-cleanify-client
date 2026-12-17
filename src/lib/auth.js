@@ -12,6 +12,23 @@ export const getBackendUrl = () => {
   return trimTrailingSlash(backendUrl)
 }
 
+const isJwtExpired = (token) => {
+  if (!token || typeof token !== 'string') return true
+
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3) return true
+
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(Buffer.from(base64, 'base64').toString('utf8'))
+
+    if (!payload?.exp) return false
+    return Date.now() >= payload.exp * 1000 - 30_000
+  } catch {
+    return true
+  }
+}
+
 const normalizeUser = (payload, fallbackRole) => {
   const user = payload?.user || payload?.data?.user || payload?.data || payload
   const resolvedRole = user?.role || payload?.role || fallbackRole
@@ -36,7 +53,8 @@ const normalizeUser = (payload, fallbackRole) => {
 
 export const authOptions = {
   session: {
-    strategy: 'jwt'
+    strategy: 'jwt',
+    maxAge: 30 * 24 * 60 * 60
   },
   pages: {
     signIn: '/login'
@@ -86,6 +104,9 @@ export const authOptions = {
         token.userId = user.id
         token.role = user.role
         token.accessToken = user.accessToken
+        token.error = null
+      } else if (!token.accessToken || isJwtExpired(token.accessToken)) {
+        token.error = 'TokenExpired'
       }
 
       return token
@@ -96,6 +117,7 @@ export const authOptions = {
         session.user.role = token.role || 'user'
         session.user.accessToken = token.accessToken
       }
+      session.error = token.error || null
 
       return session
     }

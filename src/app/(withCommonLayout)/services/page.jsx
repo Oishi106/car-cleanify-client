@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { resolveCatalogImage } from '@/lib/resolveImage'
 
 const ServicesPage = () => {
   const [services, setServices] = useState([])
@@ -147,6 +148,21 @@ const ServicesPage = () => {
         </div>
       </div>
 
+      {/* ── AI Advisor Quick Banner ───────────── */}
+      <div className='bg-slate-950 text-white px-6 py-4'>
+        <div className='max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3'>
+          <p className='text-sm text-slate-200'>
+            <span className='font-bold text-red-400'>AI Wash Advisor:</span> Not sure which detailing package fits your car&apos;s paint or stains?
+          </p>
+          <Link
+            href='/ai-advisor'
+            className='inline-flex items-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:opacity-95'
+          >
+            Diagnose with AI →
+          </Link>
+        </div>
+      </div>
+
       {/* ── Services Grid ─────────────────────── */}
       <section className='py-20 px-6 bg-white'>
         <div className='max-w-7xl mx-auto'>
@@ -194,11 +210,12 @@ const ServicesPage = () => {
                   {/* Image */}
                   <div className='img-container relative h-52 bg-gray-100'>
                     <img
-                      src={service.image}
+                      src={resolveCatalogImage(service.image, service.name)}
                       alt={service.name}
                       className='w-full h-full object-cover'
                       onError={(e) => {
-                        e.target.src = 'https://images.unsplash.com/photo-1552820728-8ac41f1ce891?w=400&h=300&fit=crop'
+                        e.target.onerror = null
+                        e.target.src = '/car1.png'
                       }}
                     />
                     {service.popular && (

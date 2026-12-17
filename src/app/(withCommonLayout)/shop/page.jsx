@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Search, ShoppingBag } from 'lucide-react'
 import { useCart } from '@/context/CartContext'
+import { resolveCatalogImage } from '@/lib/resolveImage'
 
 const fallbackImage = '/car1.png'
 
@@ -46,7 +47,7 @@ const normalizeProduct = (item) => {
     priceValue: toNumericPrice(rawEffective),
     category: normalizeCategory(item.category),
     description: item.description || 'Product details are available from our team.',
-    image: item.image || fallbackImage,
+    image: resolveCatalogImage(item.image, item.name, fallbackImage),
     badge: item.badge || (item.isFeatured ? 'Featured' : ''),
     rating: item.rating,
     reviews: item.numReviews,

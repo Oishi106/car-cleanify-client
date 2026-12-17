@@ -4,17 +4,20 @@ const plans = [
   {
     name: 'Basic Wash',
     price: '$25',
+    slug: 'basic-exterior-wash',
     features: ['Exterior foam wash', 'Wheel cleaning', 'Quick dry finish']
   },
   {
     name: 'Premium Detail',
     price: '$79',
+    slug: 'premium-full-wash',
     features: ['Deep interior cleaning', 'Exterior polish', 'Tire shine and protection'],
     featured: true
   },
   {
     name: 'Ultimate Care',
     price: '$149',
+    slug: 'ceramic-coating',
     features: ['Full detail package', 'Ceramic protection', 'Engine bay cleaning']
   }
 ]
@@ -72,7 +75,7 @@ const PricingPage = () => {
                 ))}
               </ul>
               <Link
-                href='/contact'
+                href={`/services/booking?service=${plan.slug}`}
                 className={`inline-flex w-full justify-center rounded-full px-6 py-3 font-semibold transition ${plan.featured ? 'bg-white text-slate-950 hover:bg-slate-200' : 'bg-slate-950 text-white hover:bg-red-600'}`}
               >
                 Book now

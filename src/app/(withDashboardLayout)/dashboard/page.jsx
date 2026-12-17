@@ -1,200 +1,438 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
+import {
+  Activity,
+  ArrowUpRight,
+  CalendarCheck,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  Clock,
+  Plus,
+  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  UserCircle,
+  Wallet
+} from 'lucide-react'
+import { useCart } from '@/context/CartContext'
+import { resolveCatalogImage } from '@/lib/resolveImage'
+import { useOrderSocket } from '@/hooks/useOrderSocket'
+import { mergeCreatedOrder, mergeUpdatedOrder } from '@/lib/orderLiveUtils'
+
+const statusFlow = ['pending', 'confirmed', 'on-the-way', 'in-progress', 'completed', 'cancelled']
+
+const statusBadgeColors = {
+  pending: 'border-amber-200 bg-amber-50 text-amber-800',
+  confirmed: 'border-sky-200 bg-sky-50 text-sky-700',
+  'on-the-way': 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  'in-progress': 'border-orange-200 bg-orange-50 text-orange-700',
+  completed: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  cancelled: 'border-rose-200 bg-rose-50 text-rose-700'
+}
+
+const statusBarColors = {
+  pending: 'bg-amber-400',
+  confirmed: 'bg-sky-500',
+  'on-the-way': 'bg-indigo-500',
+  'in-progress': 'bg-orange-500',
+  completed: 'bg-emerald-500',
+  cancelled: 'bg-rose-400'
+}
 
 const DashboardPage = () => {
   const { data: session, status: sessionStatus } = useSession()
+  const { cartCount, setDrawerOpen } = useCart()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [expandedOrderIds, setExpandedOrderIds] = useState({})
 
   const backendUrl = useMemo(() => {
     const value = process.env.NEXT_PUBLIC_BACKEND_URL
     return value ? value.replace(/\/$/, '') : ''
   }, [])
 
-  const isAdmin = session?.user?.role === 'admin'
-
-  useEffect(() => {
-    const fetchOrders = async () => {
-      if (!session?.user?.accessToken || !backendUrl) {
-        setLoading(false)
-        return
-      }
-
-      try {
-        const endpoint = isAdmin ? `${backendUrl}/api/orders?limit=10` : `${backendUrl}/api/orders/my?limit=10`
-        const res = await fetch(endpoint, {
-          headers: { Authorization: `Bearer ${session.user.accessToken}` }
-        })
-        const data = await res.json().catch(() => null)
-        if (res.ok) {
-          setOrders(data?.orders || [])
-        }
-      } catch (err) {
-        console.error('Failed to load dashboard orders:', err)
-      } finally {
-        setLoading(false)
-      }
+  const fetchOrders = useCallback(async () => {
+    if (!session?.user?.accessToken || !backendUrl) {
+      setLoading(false)
+      return
     }
 
+    setLoading(true)
+    try {
+      const res = await fetch(`${backendUrl}/api/orders/my?limit=50`, {
+        headers: { Authorization: `Bearer ${session.user.accessToken}` }
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        setOrders(data?.orders || [])
+      }
+    } catch (err) {
+      console.error('Failed to load dashboard orders:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [backendUrl, session?.user?.accessToken])
+
+  useEffect(() => {
     if (sessionStatus === 'authenticated') {
       fetchOrders()
     } else if (sessionStatus === 'unauthenticated') {
       setLoading(false)
     }
-  }, [backendUrl, isAdmin, session?.user?.accessToken, sessionStatus])
+  }, [fetchOrders, sessionStatus])
+
+  const handleLiveCreated = useCallback(({ order }) => {
+    setOrders((prev) => mergeCreatedOrder(prev, order))
+  }, [])
+
+  const handleLiveUpdated = useCallback((payload) => {
+    setOrders((prev) => mergeUpdatedOrder(prev, payload))
+  }, [])
+
+  const { connected: liveConnected } = useOrderSocket({
+    backendUrl,
+    token: session?.user?.accessToken,
+    enabled: sessionStatus === 'authenticated',
+    onOrderCreated: handleLiveCreated,
+    onOrderStatusUpdated: handleLiveUpdated
+  })
+
+  const toggleExpandOrder = (orderId) => {
+    setExpandedOrderIds((prev) => ({ ...prev, [orderId]: !prev[orderId] }))
+  }
 
   const activeCount = orders.filter((o) => !['completed', 'cancelled'].includes(o.status)).length
   const completedCount = orders.filter((o) => o.status === 'completed').length
   const totalSpent = orders
     .filter((o) => o.status !== 'cancelled')
     .reduce((sum, o) => sum + Number(o.totalPrice || 0), 0)
-
-  const kpis = [
-    { label: 'Total bookings', value: String(orders.length), note: 'Synced with DB' },
-    { label: 'Active queue', value: String(activeCount), note: 'In progress / pending' },
-    { label: 'Completed', value: String(completedCount), note: 'Finished washes' },
-    { label: isAdmin ? 'Recent revenue' : 'Total spent', value: `৳${totalSpent.toLocaleString()}`, note: 'Excl. cancelled' }
-  ]
+  const completionRate = orders.length > 0 ? Math.round((completedCount / orders.length) * 100) : 0
 
   return (
-    <div className='min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(220,38,38,0.10),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2f7_100%)] px-6 py-8 text-slate-900'>
-      <div className='mx-auto max-w-7xl space-y-8'>
-        <section className='overflow-hidden rounded-[32px] border border-white/70 bg-white/85 p-8 shadow-[0_20px_80px_rgba(15,23,42,0.08)] backdrop-blur'>
-          <div className='flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between'>
-            <div className='max-w-3xl space-y-5'>
-              <span className='inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-bold uppercase tracking-[0.28em] text-red-600'>
-                {isAdmin ? 'Staff Overview' : 'Member Dashboard'}
-              </span>
-              <div className='space-y-3'>
-                <h1 className='text-4xl font-black tracking-tight sm:text-5xl'>
-                  Welcome back, {session?.user?.name || 'Member'}.
-                </h1>
-                <p className='max-w-2xl text-base leading-7 text-slate-600 sm:text-lg'>
-                  Track your upcoming car detailing appointments, review past bookings, and manage your account in real time.
-                </p>
-              </div>
+    <div className='min-h-screen bg-[#f4f6fa] text-slate-900'>
+      {/* Sticky Glass Top Command Bar */}
+      <header className='sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-6 py-4 backdrop-blur-xl'>
+        <div className='mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4'>
+          <div>
+            <p className='text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400'>
+              Member Studio / Overview
+            </p>
+            <h1 className='text-xl font-black tracking-tight text-slate-950 sm:text-2xl'>
+              Welcome back, {session?.user?.name || 'Member'}
+            </h1>
+          </div>
 
-              <div className='flex flex-wrap gap-3'>
-                <Link href='/dashboard/my-bookings' className='rounded-full bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600'>
-                  View my bookings
-                </Link>
-                <Link href='/services/booking' className='rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-red-300 hover:text-red-600'>
-                  Create booking
-                </Link>
-                <Link href='/dashboard/profile' className='rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-950'>
-                  Profile settings
-                </Link>
+          <div className='flex flex-wrap items-center gap-2.5'>
+            <span
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold sm:inline-flex ${
+                liveConnected
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-white text-slate-500'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              {liveConnected ? 'Live Sync' : 'Connecting...'}
+            </span>
+            <button
+              type='button'
+              onClick={fetchOrders}
+              className='inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-950'
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              Sync
+            </button>
+
+            <button
+              type='button'
+              onClick={() => setDrawerOpen(true)}
+              className='inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition hover:border-red-400 hover:text-red-600'
+            >
+              <ShoppingBag size={14} />
+              Cart ({cartCount})
+            </button>
+
+            <Link
+              href='/services/booking'
+              className='inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-5 py-2 text-xs font-bold text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
+            >
+              <Plus size={14} />
+              New Booking
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className='mx-auto max-w-7xl space-y-6 px-6 py-7'>
+        {/* 4 Bento KPI Cards */}
+        <section className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+          <div className='rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg'>
+            <div className='flex items-center justify-between'>
+              <span className='text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>Total Bookings</span>
+              <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-red-500 to-orange-500 text-white shadow-md shadow-red-500/20'>
+                <ClipboardList size={18} />
               </div>
             </div>
+            <p className='mt-4 text-3xl font-black tracking-tight text-slate-950'>{orders.length}</p>
+            <p className='mt-2 text-xs font-medium text-slate-500'>All-time account reservations</p>
+          </div>
 
-            <div className='grid min-w-[280px] gap-3 rounded-[28px] border border-slate-200 bg-slate-950 p-5 text-white shadow-lg'>
-              <p className='text-xs uppercase tracking-[0.3em] text-slate-400'>Account status</p>
-              <div className='flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3'>
-                <div>
-                  <p className='text-sm text-slate-300'>Active orders</p>
-                  <p className='text-2xl font-black'>{activeCount}</p>
-                </div>
-                <span className='rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300'>Live Sync</span>
-              </div>
-              <div className='grid grid-cols-2 gap-3 text-sm'>
-                <div className='rounded-2xl bg-white/5 p-4'>
-                  <p className='text-slate-400'>Completed</p>
-                  <p className='mt-1 text-lg font-bold'>{completedCount}</p>
-                </div>
-                <div className='rounded-2xl bg-white/5 p-4'>
-                  <p className='text-slate-400'>Role</p>
-                  <p className='mt-1 text-lg font-bold uppercase'>{session?.user?.role || 'user'}</p>
-                </div>
+          <div className='rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg'>
+            <div className='flex items-center justify-between'>
+              <span className='text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>Active Queue</span>
+              <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20'>
+                <Clock size={18} />
               </div>
             </div>
+            <p className='mt-4 text-3xl font-black tracking-tight text-slate-950'>{activeCount}</p>
+            <p className='mt-2 text-xs font-semibold text-amber-600'>Pending or in progress</p>
+          </div>
+
+          <div className='rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg'>
+            <div className='flex items-center justify-between'>
+              <span className='text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>Completed</span>
+              <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20'>
+                <CheckCircle2 size={18} />
+              </div>
+            </div>
+            <p className='mt-4 text-3xl font-black tracking-tight text-slate-950'>{completedCount}</p>
+            <p className='mt-2 text-xs font-semibold text-emerald-600'>{completionRate}% completion rate</p>
+          </div>
+
+          <div className='rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg'>
+            <div className='flex items-center justify-between'>
+              <span className='text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>Total Spent</span>
+              <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-slate-800 to-slate-950 text-white shadow-md'>
+                <Wallet size={18} />
+              </div>
+            </div>
+            <p className='mt-4 text-3xl font-black tracking-tight text-slate-950'>
+              ৳{totalSpent.toLocaleString()}
+            </p>
+            <p className='mt-2 text-xs font-medium text-slate-500'>Excl. cancelled orders</p>
           </div>
         </section>
 
-        <section className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-          {kpis.map((item) => (
-            <div key={item.label} className='rounded-[28px] border border-white/70 bg-white p-6 shadow-sm'>
-              <p className='text-sm font-semibold text-slate-500'>{item.label}</p>
-              <div className='mt-3 flex items-end justify-between gap-4'>
-                <h2 className='text-3xl font-black tracking-tight text-slate-950'>{item.value}</h2>
-                <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>{item.note}</span>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        <section className='grid gap-6 xl:grid-cols-[1.5fr_1fr]'>
-          <div className='rounded-[32px] border border-white/70 bg-white p-6 shadow-sm'>
+        {/* Bento Middle Row: Status Breakdown + Dark Concierge Panel */}
+        <section className='grid gap-6 xl:grid-cols-[1.35fr_0.65fr]'>
+          <div className='rounded-[30px] border border-slate-200/80 bg-white p-6 shadow-xs'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div>
-                <p className='text-sm font-semibold uppercase tracking-[0.25em] text-red-500'>Live queue</p>
-                <h2 className='mt-2 text-2xl font-black text-slate-950'>Recent bookings</h2>
+                <p className='text-xs font-bold uppercase tracking-[0.22em] text-red-500'>Activity</p>
+                <h2 className='mt-1 text-xl font-black text-slate-950'>Your Order Status Summary</h2>
               </div>
-              <Link href='/dashboard/my-bookings' className='rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white transition hover:bg-red-600'>
-                Manage all
-              </Link>
+              <span className='inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700'>
+                <Activity size={13} />
+                Live Sync
+              </span>
             </div>
 
-            {loading ? (
-              <div className='mt-6 h-40 animate-pulse rounded-2xl bg-slate-100' />
-            ) : orders.length === 0 ? (
-              <div className='mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600'>
-                No bookings yet. <Link href='/services/booking' className='font-bold text-red-600 underline'>Book your first service</Link>.
-              </div>
-            ) : (
-              <div className='mt-6 overflow-x-auto rounded-[24px] border border-slate-200'>
-                <div className='min-w-[540px]'>
-                  <div className='grid grid-cols-[1.2fr_1.4fr_1fr_0.8fr] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-bold uppercase tracking-[0.2em] text-slate-500'>
-                    <span>Service</span>
-                    <span>Schedule</span>
-                    <span>Status</span>
-                    <span>Amount</span>
+            <div className='mt-6 space-y-3.5'>
+              {statusFlow.map((status) => {
+                const count = orders.filter((o) => o.status === status).length
+                const pct = orders.length > 0 ? Math.round((count / orders.length) * 100) : 0
+                return (
+                  <div key={status} className='space-y-1.5'>
+                    <div className='flex items-center justify-between text-xs font-bold'>
+                      <span className='uppercase tracking-wider text-slate-600'>{status}</span>
+                      <span className='text-slate-950'>
+                        {count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className='h-2.5 w-full overflow-hidden rounded-full bg-slate-100'>
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${statusBarColors[status]}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className='divide-y divide-slate-200'>
-                    {orders.slice(0, 5).map((order) => (
-                      <div key={order._id} className='grid grid-cols-[1.2fr_1.4fr_1fr_0.8fr] items-center gap-4 px-5 py-4 text-sm'>
-                        <div>
-                          <p className='font-semibold text-slate-950'>{order.items?.[0]?.name || 'Service'}</p>
-                          <p className='mt-0.5 text-xs text-slate-500'>{order.address?.city || 'Dhaka'}</p>
-                        </div>
-                        <p className='font-medium text-slate-700'>
-                          {new Date(order.scheduledDate).toLocaleDateString()} · {order.scheduledTime}
-                        </p>
-                        <span className='inline-flex w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold uppercase text-amber-700'>
-                          {order.status}
-                        </span>
-                        <p className='font-bold text-slate-900'>৳{Number(order.totalPrice || 0).toLocaleString()}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+                )
+              })}
+            </div>
           </div>
 
-          <div className='space-y-6'>
-            <div className='rounded-[32px] border border-white/70 bg-slate-950 p-6 text-white shadow-sm'>
-              <p className='text-sm font-semibold uppercase tracking-[0.25em] text-slate-400'>Quick actions</p>
-              <div className='mt-5 grid gap-3'>
-                <Link href='/services/booking' className='rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-slate-100 transition hover:bg-white/10'>
-                  Schedule a new car wash
+          {/* Obsidian Quick Actions Card */}
+          <div className='flex flex-col justify-between gap-5 rounded-[30px] border border-slate-800 bg-[#090c14] p-6 text-white shadow-lg'>
+            <div>
+              <span className='inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-red-400'>
+                <Sparkles size={13} />
+                Quick Shortcuts
+              </span>
+              <h2 className='mt-1.5 text-xl font-black text-white'>Manage Your Garage</h2>
+
+              <div className='mt-5 space-y-2.5'>
+                <Link
+                  href='/services/booking'
+                  className='flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10'
+                >
+                  <span className='flex items-center gap-2.5'>
+                    <CalendarCheck size={16} className='text-red-400' />
+                    Schedule a Car Wash
+                  </span>
+                  <ArrowUpRight size={16} className='text-slate-400' />
                 </Link>
-                <Link href='/dashboard/my-bookings' className='rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-slate-100 transition hover:bg-white/10'>
-                  Track or cancel active bookings
+
+                <Link
+                  href='/dashboard/my-bookings'
+                  className='flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10'
+                >
+                  <span className='flex items-center gap-2.5'>
+                    <ClipboardList size={16} className='text-amber-400' />
+                    Track or Cancel Bookings
+                  </span>
+                  <ArrowUpRight size={16} className='text-slate-400' />
                 </Link>
-                <Link href='/dashboard/profile' className='rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-slate-100 transition hover:bg-white/10'>
-                  Update phone & service address
-                </Link>
-                <Link href='/shop' className='rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-slate-100 transition hover:bg-white/10'>
-                  Browse car care shop
+
+                <Link
+                  href='/dashboard/profile'
+                  className='flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10'
+                >
+                  <span className='flex items-center gap-2.5'>
+                    <UserCircle size={16} className='text-emerald-400' />
+                    Update Address & Security
+                  </span>
+                  <ArrowUpRight size={16} className='text-slate-400' />
                 </Link>
               </div>
             </div>
+
+            <Link
+              href='/shop'
+              className='inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-red-600 to-orange-500 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:opacity-95'
+            >
+              <ShoppingBag size={15} />
+              Explore Car Care Shop
+            </Link>
           </div>
         </section>
-      </div>
+
+        {/* Recent Bookings Feed with Clickable +N more Breakdown */}
+        <section className='rounded-[30px] border border-slate-200/80 bg-white p-6 shadow-xs'>
+          <div className='mb-5 flex flex-wrap items-center justify-between gap-3'>
+            <div>
+              <p className='text-xs font-bold uppercase tracking-[0.22em] text-red-500'>Live Queue</p>
+              <h2 className='mt-1 text-xl font-black text-slate-950'>Recent Bookings & Orders</h2>
+            </div>
+            <Link
+              href='/dashboard/my-bookings'
+              className='rounded-full bg-slate-950 px-5 py-2 text-xs font-bold text-white transition hover:bg-red-600'
+            >
+              View All ({orders.length}) →
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className='h-40 animate-pulse rounded-2xl bg-slate-100' />
+          ) : orders.length === 0 ? (
+            <div className='rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center text-sm text-slate-600'>
+              You haven&apos;t placed any bookings or orders yet.{' '}
+              <Link href='/services/booking' className='font-bold text-red-600 underline'>
+                Book your first service
+              </Link>
+              .
+            </div>
+          ) : (
+            <div className='divide-y divide-slate-100'>
+              {orders.slice(0, 5).map((order) => {
+                const items = Array.isArray(order.items) ? order.items : []
+                const firstItem = items[0]
+                const extraCount = items.length > 1 ? items.length - 1 : 0
+                const isExpanded = Boolean(expandedOrderIds[order._id])
+
+                return (
+                  <div key={order._id} className='py-4'>
+                    <div className='flex flex-wrap items-center justify-between gap-4'>
+                      <div className='flex items-center gap-3.5'>
+                        <img
+                          src={resolveCatalogImage(firstItem?.image, firstItem?.name, '/car1.png')}
+                          alt={firstItem?.name || 'Order'}
+                          className='h-12 w-14 shrink-0 rounded-xl bg-slate-100 object-cover'
+                          onError={(e) => {
+                            e.currentTarget.onerror = null
+                            e.currentTarget.src = '/car1.png'
+                          }}
+                        />
+                        <div>
+                          <div className='flex flex-wrap items-center gap-2'>
+                            <p className='text-sm font-bold text-slate-950'>
+                              {firstItem?.name || 'Service'}
+                            </p>
+                            {extraCount > 0 && (
+                              <button
+                                type='button'
+                                onClick={() => toggleExpandOrder(order._id)}
+                                className='inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-600 transition hover:bg-red-100'
+                              >
+                                +{extraCount} more
+                                {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                              </button>
+                            )}
+                          </div>
+                          <p className='text-xs text-slate-500'>
+                            {new Date(order.scheduledDate).toLocaleDateString()} · {order.scheduledTime} ·{' '}
+                            {order.address?.city || 'Dhaka'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className='flex items-center gap-3'>
+                        <span
+                          className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase ${
+                            statusBadgeColors[order.status] || 'border-slate-200 bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {order.status}
+                        </span>
+                        <span className='text-base font-black text-slate-950'>
+                          ৳{Number(order.totalPrice || 0).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    {isExpanded && items.length > 0 && (
+                      <div className='mt-3 grid gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-2 lg:grid-cols-3'>
+                        {items.map((item, idx) => {
+                          const qty = Number(item.quantity || 1)
+                          const unitPrice = Number(item.price || 0)
+                          return (
+                            <div
+                              key={item._id || `${order._id}-ov-${idx}`}
+                              className='flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white p-2.5'
+                            >
+                              <img
+                                src={resolveCatalogImage(item.image, item.name, '/car1.png')}
+                                alt={item.name}
+                                className='h-10 w-10 shrink-0 rounded-lg object-cover'
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null
+                                  e.currentTarget.src = '/car1.png'
+                                }}
+                              />
+                              <div className='min-w-0 flex-1'>
+                                <p className='truncate text-xs font-bold text-slate-900'>{item.name}</p>
+                                <p className='text-[11px] text-slate-500'>
+                                  ৳{unitPrice.toLocaleString()} × {qty}
+                                </p>
+                              </div>
+                              <p className='text-xs font-black text-slate-950'>
+                                ৳{(unitPrice * qty).toLocaleString()}
+                              </p>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   )
 }

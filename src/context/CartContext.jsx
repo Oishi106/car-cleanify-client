@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { resolveCatalogImage } from '@/lib/resolveImage'
 
 const CartContext = createContext(null)
 const cartStorageKey = 'car-cleanify-cart'
@@ -34,7 +35,7 @@ const normalizeServerItem = (item) => {
     name: item.name || item.product?.name || 'Car Care Item',
     priceValue,
     priceLabel: `৳${priceValue.toLocaleString()}`,
-    image: item.image || item.product?.image || '/car1.png',
+    image: resolveCatalogImage(item.image || item.product?.image, item.name || item.product?.name, '/car1.png'),
     category: item.category || 'Shop',
     quantity: Number(item.quantity || 1)
   }
@@ -126,7 +127,7 @@ export const CartProvider = ({ children }) => {
               name: product.name,
               priceLabel: product.priceLabel || `৳${priceValue.toLocaleString()}`,
               priceValue,
-              image: product.image || '/car1.png',
+              image: resolveCatalogImage(product.image, product.name, '/car1.png'),
               category: product.category || 'Shop',
               quantity: 1
             }

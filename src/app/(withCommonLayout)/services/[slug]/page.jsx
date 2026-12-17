@@ -14,6 +14,7 @@ import {
   Sparkles,
   Star
 } from 'lucide-react'
+import { resolveCatalogImage } from '@/lib/resolveImage'
 
 const fallbackServiceImage =
   'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=1400&q=85'
@@ -181,7 +182,7 @@ const ServiceDetailsPage = () => {
       <div
         className='relative flex min-h-[70vh] w-full items-center pt-24 pb-16'
         style={{
-          backgroundImage: `url(${service.image || '/servicehero.png'})`,
+          backgroundImage: `url(${resolveCatalogImage(service.image, service.name, '/servicehero.png')})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center'
         }}
@@ -229,10 +230,11 @@ const ServiceDetailsPage = () => {
           <div className='overflow-hidden rounded-[32px] border border-slate-200 bg-white p-3 shadow-xl shadow-slate-200/70'>
             <div className='relative h-[360px] w-full overflow-hidden rounded-[24px] sm:h-[440px]'>
               <img
-                src={service.image || fallbackServiceImage}
+                src={resolveCatalogImage(service.image, service.name, fallbackServiceImage)}
                 alt={service.name}
                 className='h-full w-full object-cover'
                 onError={(e) => {
+                  e.currentTarget.onerror = null
                   e.currentTarget.src = fallbackServiceImage
                 }}
               />
@@ -463,7 +465,7 @@ const ServiceDetailsPage = () => {
                 >
                   <div className='h-44 overflow-hidden bg-slate-100'>
                     <img
-                      src={item.image || fallbackServiceImage}
+                      src={resolveCatalogImage(item.image, item.name, fallbackServiceImage)}
                       alt={item.name}
                       className='h-full w-full object-cover transition duration-500 group-hover:scale-105'
                     />

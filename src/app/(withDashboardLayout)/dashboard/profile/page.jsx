@@ -156,32 +156,39 @@ const ProfilePage = () => {
   }
 
   return (
-    <div className='min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(220,38,38,0.08),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef2f7_100%)] px-6 py-8 text-slate-900'>
-      <div className='mx-auto max-w-5xl space-y-6'>
-        <section className='rounded-[32px] border border-white/80 bg-white p-7 shadow-sm'>
-          <p className='text-xs font-bold uppercase tracking-[0.28em] text-red-500'>Account Settings</p>
-          <h1 className='mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl'>
-            Profile & Security
-          </h1>
-          <p className='mt-1 text-sm text-slate-600'>
-            Keep your contact information and password updated for faster detailing dispatch.
-          </p>
-        </section>
+    <div className='min-h-screen bg-[#f4f6fa] text-slate-900'>
+      {/* Sticky Glass Top Command Bar */}
+      <header className='sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-6 py-4 backdrop-blur-xl'>
+        <div className='mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4'>
+          <div>
+            <p className='text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400'>
+              Member Studio / Settings
+            </p>
+            <h1 className='text-xl font-black tracking-tight text-slate-950 sm:text-2xl'>
+              Profile & Security
+            </h1>
+          </div>
+        </div>
+      </header>
 
+      <div className='mx-auto max-w-5xl space-y-6 px-6 py-7'>
         {loading ? (
-          <div className='h-64 animate-pulse rounded-[32px] bg-white p-8 shadow-sm' />
+          <div className='h-64 animate-pulse rounded-[32px] bg-white p-8 shadow-xs' />
         ) : (
           <div className='grid gap-6 lg:grid-cols-2'>
             {/* Profile Form */}
             <form
               onSubmit={handleProfileSave}
-              className='space-y-5 rounded-[32px] border border-slate-200 bg-white p-7 shadow-sm'
+              className='space-y-5 rounded-[30px] border border-slate-200/80 bg-white p-7 shadow-xs'
             >
               <div className='flex items-center gap-3'>
-                <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-red-500'>
+                <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-red-500 to-orange-500 text-white shadow-md shadow-red-500/20'>
                   <User size={19} />
                 </div>
-                <h2 className='text-xl font-black text-slate-950'>Personal Details</h2>
+                <div>
+                  <h2 className='text-xl font-black text-slate-950'>Personal Details</h2>
+                  <p className='text-xs text-slate-500'>Used to auto-fill bookings & dispatch</p>
+                </div>
               </div>
 
               {profileMsg && (
@@ -257,13 +264,16 @@ const ProfilePage = () => {
             {/* Change Password Form */}
             <form
               onSubmit={handlePasswordSave}
-              className='space-y-5 rounded-[32px] border border-slate-200 bg-white p-7 shadow-sm'
+              className='space-y-5 rounded-[30px] border border-slate-200/80 bg-white p-7 shadow-xs'
             >
               <div className='flex items-center gap-3'>
-                <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-600'>
+                <div className='flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20'>
                   <KeyRound size={19} />
                 </div>
-                <h2 className='text-xl font-black text-slate-950'>Change Password</h2>
+                <div>
+                  <h2 className='text-xl font-black text-slate-950'>Change Password</h2>
+                  <p className='text-xs text-slate-500'>Keep your account credentials protected</p>
+                </div>
               </div>
 
               {passwordMsg && (

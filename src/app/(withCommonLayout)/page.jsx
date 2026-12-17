@@ -2,14 +2,15 @@
 
 import Link from 'next/link'
 import React, { useState, useRef, useEffect } from 'react'
+import { ArrowRight, CheckCircle2, ChevronDown, Clock, Headphones, ShieldCheck, Sparkles, Star, Zap } from 'lucide-react'
+import BeforeAfterSlider from '@/components/shared/BeforeAfterSlider'
+import CarHotspotInspector from '@/components/home/CarHotspotInspector'
 
 const HomePage = () => {
-  const [sliderPosition, setSliderPosition] = useState(100)
-  const [isDragging, setIsDragging] = useState(false)
   const [animateStats, setAnimateStats] = useState(false)
   const [displayNumbers, setDisplayNumbers] = useState({ num1: 0, num2: 0, num3: 0 })
   const [activeVideoId, setActiveVideoId] = useState(null)
-  const sliderRef = useRef(null)
+  const [openFaqIndex, setOpenFaqIndex] = useState(0)
   const statsRef = useRef(null)
   const videoId1 = 'RQ1YwgMtaGo'
 
@@ -30,56 +31,85 @@ const HomePage = () => {
 
   const featuredServices = [
     {
-      title: 'Exterior detailing',
-      desc: 'Restore gloss, remove road film, and protect paint with a careful exterior treatment.',
-      href: '/services/car-wash-lift'
+      title: 'Exterior Detailing',
+      tag: 'Most Requested',
+      price: '৳499',
+      duration: '30 mins',
+      image: 'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?auto=format&fit=crop&w=1000&q=85',
+      desc: 'Restore mirror gloss, lift road film, and finish with pH-neutral snow foam and hand drying.',
+      href: '/services/basic-exterior-wash',
+      slug: 'basic-exterior-wash'
     },
     {
-      title: 'Interior refresh',
-      desc: 'Deep vacuuming, cabin wipe-downs, and a cleaner feel from front to back.',
-      href: '/services/hand-car-wash'
+      title: 'Interior Refresh',
+      tag: 'Deep Cabin Care',
+      price: '৳699',
+      duration: '45 mins',
+      image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=1000&q=85',
+      desc: 'Deep seat vacuuming, UV-safe dashboard conditioning, and crisp cabin sanitization front to back.',
+      href: '/services/interior-vacuum-cleaning',
+      slug: 'interior-vacuum-cleaning'
     },
     {
-      title: 'Paint protection',
-      desc: 'Ceramic coating and finish protection made for longer-lasting shine.',
-      href: '/services/ceramic-coating'
+      title: 'Ceramic Paint Shield',
+      tag: 'Studio Flagship',
+      price: '৳7,999',
+      duration: '5 hours',
+      image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1000&q=85',
+      desc: 'Hydrophobic SiO2 ceramic protection built for deep gloss, UV defense, and effortless washing.',
+      href: '/services/ceramic-coating',
+      slug: 'ceramic-coating'
     }
   ]
 
   const reasons = [
     {
-      title: 'Careful handling',
-      desc: 'We use safe tools and proven methods to protect surfaces, trim, and finishes.'
+      icon: ShieldCheck,
+      title: 'Scratch-Safe Handling',
+      desc: 'Plush microfiber towels and pH-balanced formulas protect delicate clear coats and trim.'
     },
     {
-      title: 'Fast turnaround',
-      desc: 'The workflow is organized so service stays efficient without losing quality.'
+      icon: Zap,
+      title: 'Precision Turnaround',
+      desc: 'Organized studio bays keep your session right on schedule without cutting corners.'
     },
     {
-      title: 'Clear support',
-      desc: 'You always know what is included, what is recommended, and what happens next.'
+      icon: Headphones,
+      title: 'Transparent Concierge',
+      desc: 'Real-time booking status updates and clear pricing before work begins.'
     },
     {
-      title: 'Premium results',
-      desc: 'Every step is designed to leave your vehicle cleaner, brighter, and sharper.'
+      icon: Sparkles,
+      title: 'Showroom Results',
+      desc: 'Every visit finishes with a multi-point inspection so your car looks sharper than new.'
     }
   ]
 
   const packages = [
     {
-      name: 'Basic Shine',
-      price: '$19',
-      features: ['Exterior wash', 'Hand dry', 'Tire wipe']
+      name: 'Basic Exterior Wash',
+      badge: 'Quick Reset',
+      price: '৳499',
+      duration: '30 mins',
+      slug: 'basic-exterior-wash',
+      features: ['pH-neutral foam wash', 'Wheel & tire clean', 'Streak-free glass wipe', 'Microfiber hand dry']
     },
     {
-      name: 'Deep Clean',
-      price: '$39',
-      features: ['Full wash', 'Interior vacuum', 'Dashboard wipe']
+      name: 'Premium Full Wash',
+      badge: 'Most Popular',
+      featured: true,
+      price: '৳1,499',
+      duration: '90 mins',
+      slug: 'premium-full-wash',
+      features: ['Complete exterior wash', 'Deep interior vacuum', 'Dashboard UV polish', 'Gloss tire dressing']
     },
     {
-      name: 'Premium Detail',
-      price: '$79',
-      features: ['Deep clean', 'Polish', 'Protection layer']
+      name: 'Ceramic Coating',
+      badge: 'Ultimate Shield',
+      price: '৳7,999',
+      duration: '5 hours',
+      slug: 'ceramic-coating',
+      features: ['Multi-stage paint prep', 'Hydrophobic SiO2 coat', 'UV & swirl defense', 'Long-term gloss lock']
     }
   ]
 
@@ -115,47 +145,6 @@ const HomePage = () => {
       a: 'You can book ahead through the booking page and choose a time that works best for you.'
     }
   ]
-
-  const handleMouseDown = () => {
-    setIsDragging(true)
-  }
-
-  const handleMouseUp = () => {
-    setIsDragging(false)
-  }
-
-  const handleMouseMove = (e) => {
-    if (!isDragging || !sliderRef.current) return
-
-    const rect = sliderRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const percent = (x / rect.width) * 100
-
-    if (percent >= 0 && percent <= 100) {
-      setSliderPosition(percent)
-    }
-  }
-
-  const handleTouchStart = () => {
-    setIsDragging(true)
-  }
-
-  const handleTouchEnd = () => {
-    setIsDragging(false)
-  }
-
-  const handleTouchMove = (e) => {
-    if (!isDragging || !sliderRef.current) return
-
-    const rect = sliderRef.current.getBoundingClientRect()
-    const touch = e.touches[0]
-    const x = touch.clientX - rect.left
-    const percent = (x / rect.width) * 100
-
-    if (percent >= 0 && percent <= 100) {
-      setSliderPosition(percent)
-    }
-  }
 
   // Animation for stats counters
   useEffect(() => {
@@ -367,72 +356,13 @@ const HomePage = () => {
         <div className='max-w-7xl mx-auto'>
           <div className='grid grid-cols-1 lg:grid-cols-2 gap-12 items-center'>
             
-            {/* Left Side - Before and After Slider */}
-            <div 
-              ref={sliderRef}
-              className='relative w-full overflow-hidden rounded-lg shadow-lg cursor-col-resize select-none'
-              onMouseDown={handleMouseDown}
-              onMouseUp={handleMouseUp}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseUp}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              onTouchMove={handleTouchMove}
-              style={{ userSelect: 'none' }}
-            >
-              {/* After Image (Clean Car) - Behind */}
-              <img 
-                src='/car1.png'
-                alt='After - Clean Car'
-                className='w-full h-auto block'
-                draggable={false}
-              />
-
-              {/* Before Image (Dirty Car) - In Front */}
-              <div 
-                className='absolute top-0 left-0 h-full overflow-hidden'
-                style={{ width: `${sliderPosition}%` }}
-              >
-                <img 
-                  src='/car2.png'
-                  alt='Before - Dirty Car'
-                  className='w-full h-full object-cover'
-                  draggable={false}
-                />
-              </div>
-
-              {/* Divider Line */}
-              <div 
-                className='absolute top-0 h-full w-1 bg-white'
-                style={{ left: `${sliderPosition}%` }}
-              >
-                {/* Arrow Buttons */}
-                <div className='absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2'>
-                  <div className='bg-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg cursor-col-resize'>
-                    <svg className='w-6 h-6 text-gray-900' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
-                      <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M15 19l-7-7 7-7' />
-                    </svg>
-                    <svg className='w-6 h-6 text-gray-900' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
-                      <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M9 5l7 7-7 7' />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              {/* Labels */}
-              <div 
-                onClick={() => setSliderPosition(100)}
-                className='absolute top-4 left-4 bg-black bg-opacity-50 text-white px-3 py-1 rounded text-xs font-bold cursor-pointer hover:bg-red-500 transition'
-              >
-                BEFORE
-              </div>
-              <div 
-                onClick={() => setSliderPosition(0)}
-                className='absolute top-4 right-4 bg-black bg-opacity-50 text-white px-3 py-1 rounded text-xs font-bold cursor-pointer hover:bg-red-500 transition'
-              >
-                AFTER
-              </div>
-            </div>
+            {/* Left Side - Smooth Before and After Comparison Slider */}
+            <BeforeAfterSlider
+              beforeSrc='/car2.png'
+              afterSrc='/car1.png'
+              beforeAlt='Before - Dirty Car'
+              afterAlt='After - Clean Car'
+            />
 
             {/* Right Side - Content */}
             <div>
@@ -475,9 +405,9 @@ const HomePage = () => {
 
               {/* Buttons and Contact */}
               <div className='flex flex-col sm:flex-row gap-6 items-start sm:items-center'>
-                <button className='bg-black hover:bg-red-500 text-white font-bold py-3 px-8 rounded-full transition'>
+                <Link href='/about' className='inline-flex items-center justify-center bg-black hover:bg-red-500 text-white font-bold py-3 px-8 rounded-full transition'>
                   READ MORE
-                </button>
+                </Link>
                 
                 <div className='flex items-center gap-3 ml-4'>
                   <div className='w-12 h-12 bg-red-500 rounded-full flex items-center justify-center flex-shrink-0'>
@@ -596,88 +526,206 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* Featured Services Section */}
-      <section className='py-20 px-6 bg-white'>
-        <div className='max-w-7xl mx-auto'>
-          <div className='flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between mb-12'>
+      {/* Featured Services Section — 2026 Studio Bento */}
+      <section className='bg-white py-24 px-6'>
+        <div className='mx-auto max-w-7xl'>
+          <div className='mb-12 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between'>
             <div className='max-w-2xl'>
-              <p className='text-red-500 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Featured Services</p>
-              <h2 className='text-4xl font-bold text-gray-900 leading-tight'>Choose the right service for your vehicle</h2>
+              <span className='inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-red-600'>
+                <Sparkles size={13} />
+                Featured Services
+              </span>
+              <h2 className='mt-4 text-3xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl'>
+                Choose the right studio care for your vehicle
+              </h2>
             </div>
-            <Link href='/services' className='inline-flex w-fit items-center justify-center rounded-full border border-gray-300 px-6 py-3 font-semibold text-gray-700 transition hover:border-red-500 hover:text-red-500'>
+            <Link
+              href='/services'
+              className='inline-flex w-fit items-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-800 transition hover:border-slate-950 hover:bg-slate-950 hover:text-white'
+            >
               View all services
+              <ArrowRight size={15} />
             </Link>
           </div>
 
-          <div className='grid gap-6 md:grid-cols-2 xl:grid-cols-3'>
+          <div className='grid gap-7 md:grid-cols-2 lg:grid-cols-3'>
             {featuredServices.map((service) => (
-              <Link key={service.title} href={service.href} className='group rounded-4xl border border-gray-200 bg-slate-50 p-6 transition hover:-translate-y-1 hover:border-red-200 hover:bg-white hover:shadow-xl'>
-                <div className='mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/10 text-2xl'>
-                  ✦
+              <article
+                key={service.title}
+                className='group flex flex-col overflow-hidden rounded-[30px] border border-slate-200/90 bg-slate-50 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:border-red-200 hover:bg-white hover:shadow-2xl'
+              >
+                <Link href={service.href} className='relative h-56 overflow-hidden bg-slate-200'>
+                  <img
+                    src={service.image}
+                    alt={service.title}
+                    className='h-full w-full object-cover transition duration-700 group-hover:scale-105'
+                    onError={(e) => {
+                      e.currentTarget.src = '/car1.png'
+                    }}
+                  />
+                  <div className='absolute inset-0 bg-linear-to-t from-black/65 via-black/15 to-transparent' />
+                  <span className='absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-900 shadow'>
+                    {service.tag}
+                  </span>
+                  <div className='absolute bottom-4 left-4 right-4 flex items-center justify-between text-white'>
+                    <span className='inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-xs font-semibold backdrop-blur-md'>
+                      <Clock size={12} className='text-red-400' />
+                      {service.duration}
+                    </span>
+                    <span className='rounded-xl bg-white px-3 py-1 text-sm font-black text-slate-950 shadow'>
+                      {service.price}
+                    </span>
+                  </div>
+                </Link>
+
+                <div className='flex flex-1 flex-col p-6'>
+                  <h3 className='text-2xl font-black text-slate-950 transition group-hover:text-red-600'>
+                    {service.title}
+                  </h3>
+                  <p className='mt-2.5 flex-1 text-sm leading-relaxed text-slate-600'>
+                    {service.desc}
+                  </p>
+                  <div className='mt-6 flex items-center gap-3 border-t border-slate-200/70 pt-5'>
+                    <Link
+                      href={service.href}
+                      className='inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-950 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-600'
+                    >
+                      Details
+                      <ArrowRight size={14} />
+                    </Link>
+                    <Link
+                      href={`/services/booking?service=${service.slug}`}
+                      className='inline-flex items-center justify-center rounded-full border border-slate-300 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-800 transition hover:border-red-500 hover:text-red-600'
+                    >
+                      Book
+                    </Link>
+                  </div>
                 </div>
-                <h3 className='text-2xl font-bold text-gray-900 mb-3'>{service.title}</h3>
-                <p className='text-gray-600 leading-7 mb-6'>{service.desc}</p>
-                <span className='font-semibold text-red-500 group-hover:underline'>Learn more</span>
-              </Link>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Why Choose Us Section */}
-      <section className='py-20 px-6 bg-gradient-to-br from-slate-50 to-white'>
-        <div className='max-w-7xl mx-auto grid gap-10 lg:grid-cols-[0.95fr_1.05fr] items-center'>
+      {/* Interactive 360° Vehicle Zone Inspector */}
+      <CarHotspotInspector />
+
+      {/* Why Choose Us Section — 2026 Bento Grid */}
+      <section className='border-y border-slate-200/80 bg-[#f4f6fa] py-24 px-6'>
+        <div className='mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[0.9fr_1.1fr]'>
           <div>
-            <p className='text-red-500 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Why Choose Us</p>
-            <h2 className='text-4xl font-bold text-gray-900 leading-tight mb-6'>Built for customers who want clean results without extra hassle</h2>
-            <p className='text-gray-600 text-lg leading-8 mb-8'>
-              Our workflow focuses on convenience, consistent quality, and careful detailing so every visit feels straightforward and worth the time.
+            <span className='inline-flex rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-red-600'>
+              Why Choose Us
+            </span>
+            <h2 className='mt-4 text-3xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl'>
+              Built for drivers who value spotless craft
+            </h2>
+            <p className='mt-5 text-base leading-relaxed text-slate-600 sm:text-lg'>
+              Our studio combines trained technicians, real-time digital booking, and swirl-free detailing products so every visit feels effortless.
             </p>
-            <Link href='/contact' className='inline-flex rounded-full bg-black px-8 py-4 font-semibold text-white transition hover:bg-red-500'>
-              Talk to the team
-            </Link>
+            <div className='mt-8 flex flex-wrap gap-3'>
+              <Link
+                href='/services/booking'
+                className='inline-flex items-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition hover:opacity-95'
+              >
+                Book Appointment
+                <ArrowRight size={15} />
+              </Link>
+              <Link
+                href='/contact'
+                className='inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-7 py-3.5 text-sm font-semibold text-slate-800 transition hover:border-slate-950'
+              >
+                Talk to the team
+              </Link>
+            </div>
           </div>
 
           <div className='grid gap-5 sm:grid-cols-2'>
-            {reasons.map((reason, index) => (
-              <div key={reason.title} className='rounded-3xl border border-gray-200 bg-white p-6 shadow-sm'>
-                <div className='mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-white font-bold'>
-                  0{index + 1}
+            {reasons.map((reason, index) => {
+              const Icon = reason.icon
+              return (
+                <div
+                  key={reason.title}
+                  className='rounded-[28px] border border-slate-200/90 bg-white p-6 shadow-xs transition hover:-translate-y-1 hover:shadow-lg'
+                >
+                  <div className='mb-4 flex items-center justify-between'>
+                    <div className='flex h-11 w-11 items-center justify-center rounded-2xl bg-linear-to-br from-red-500 to-orange-500 text-white shadow-md shadow-red-500/20'>
+                      <Icon size={20} />
+                    </div>
+                    <span className='text-xs font-black tracking-widest text-slate-300'>0{index + 1}</span>
+                  </div>
+                  <h3 className='text-lg font-black text-slate-950'>{reason.title}</h3>
+                  <p className='mt-2 text-sm leading-relaxed text-slate-600'>{reason.desc}</p>
                 </div>
-                <h3 className='text-xl font-bold text-gray-900 mb-3'>{reason.title}</h3>
-                <p className='text-gray-600 leading-7'>{reason.desc}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>
 
-      {/* Packages Section */}
-      <section className='py-20 px-6 bg-slate-900 text-white'>
-        <div className='max-w-7xl mx-auto'>
-          <div className='text-center max-w-3xl mx-auto mb-14'>
-            <p className='text-red-300 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Packages</p>
-            <h2 className='text-4xl font-bold mb-4'>Simple pricing for different levels of care</h2>
-            <p className='text-slate-300 text-lg leading-8'>
-              Pick a package that fits your vehicle and schedule, then book a slot in a few quick steps.
+      {/* Packages Section — 2026 Obsidian Studio Pricing */}
+      <section className='relative overflow-hidden bg-[#090c14] py-24 px-6 text-white'>
+        <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_center,_rgba(239,68,68,0.18),_transparent_45%)]' />
+        <div className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:48px_48px]' />
+
+        <div className='relative mx-auto max-w-7xl'>
+          <div className='mx-auto mb-14 max-w-2xl text-center'>
+            <span className='inline-flex items-center gap-1.5 rounded-full border border-red-400/25 bg-red-500/10 px-4 py-1 text-xs font-bold uppercase tracking-[0.25em] text-red-300'>
+              Packages
+            </span>
+            <h2 className='mt-4 text-3xl font-black tracking-tight sm:text-5xl'>
+              Transparent pricing for every level of care
+            </h2>
+            <p className='mt-4 text-base text-slate-300 sm:text-lg'>
+              Select a studio package and reserve your bay slot in seconds.
             </p>
           </div>
 
           <div className='grid gap-6 lg:grid-cols-3'>
             {packages.map((pkg) => (
-              <div key={pkg.name} className='rounded-4xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm'>
-                <p className='text-sm uppercase tracking-[0.25em] text-red-300 mb-3'>{pkg.name}</p>
-                <div className='text-5xl font-bold mb-6'>{pkg.price}</div>
-                <div className='space-y-3 mb-8'>
+              <div
+                key={pkg.name}
+                className={`relative flex flex-col rounded-[32px] border p-8 backdrop-blur-xl transition duration-300 hover:-translate-y-1.5 ${
+                  pkg.featured
+                    ? 'border-red-500/60 bg-linear-to-b from-white/[0.10] to-red-500/[0.06] shadow-[0_25px_70px_rgba(239,68,68,0.18)]'
+                    : 'border-white/10 bg-white/[0.04]'
+                }`}
+              >
+                <div className='flex items-center justify-between gap-2'>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                      pkg.featured ? 'bg-red-500 text-white' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {pkg.badge}
+                  </span>
+                  <span className='inline-flex items-center gap-1 text-xs text-slate-400'>
+                    <Clock size={12} /> {pkg.duration}
+                  </span>
+                </div>
+
+                <h3 className='mt-5 text-2xl font-black text-white'>{pkg.name}</h3>
+                <div className='mt-3 text-4xl font-black text-white sm:text-5xl'>{pkg.price}</div>
+
+                <div className='my-7 flex-1 space-y-3 border-t border-white/10 pt-6'>
                   {pkg.features.map((feature) => (
-                    <div key={feature} className='flex items-center gap-3 text-slate-200'>
-                      <span className='text-red-300'>✓</span>
+                    <div key={feature} className='flex items-center gap-3 text-sm text-slate-200'>
+                      <CheckCircle2 size={16} className='shrink-0 text-emerald-400' />
                       <span>{feature}</span>
                     </div>
                   ))}
                 </div>
-                <Link href='/services/booking' className='inline-flex w-full justify-center rounded-full bg-red-500 px-6 py-3.5 font-semibold text-white transition hover:bg-red-600'>
+
+                <Link
+                  href={`/services/booking?service=${pkg.slug}`}
+                  className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-bold transition ${
+                    pkg.featured
+                      ? 'bg-linear-to-r from-red-600 to-orange-500 text-white shadow-lg shadow-red-950/50 hover:opacity-95'
+                      : 'bg-white text-slate-950 hover:bg-slate-200'
+                  }`}
+                >
                   Book this package
+                  <ArrowRight size={15} />
                 </Link>
               </div>
             ))}
@@ -685,29 +733,49 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* Testimonials Section */}
-      <section className='py-20 px-6 bg-white'>
-        <div className='max-w-7xl mx-auto'>
-          <div className='flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between mb-12'>
+      {/* Testimonials Section — Verified Customer Proof */}
+      <section className='bg-white py-24 px-6'>
+        <div className='mx-auto max-w-7xl'>
+          <div className='mb-12 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between'>
             <div className='max-w-2xl'>
-              <p className='text-red-500 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Testimonials</p>
-              <h2 className='text-4xl font-bold text-gray-900 leading-tight'>What customers say after the wash</h2>
+              <span className='inline-flex rounded-full bg-amber-50 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-amber-700'>
+                Testimonials
+              </span>
+              <h2 className='mt-4 text-3xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl'>
+                Trusted by daily drivers and fleet owners
+              </h2>
             </div>
-            <p className='max-w-xl text-gray-600 text-lg leading-8'>Real feedback from drivers who wanted a cleaner car and a smoother service experience.</p>
+            <p className='max-w-md text-base leading-relaxed text-slate-600'>
+              Real experiences from car owners who brought their vehicles in for wash, detailing, and ceramic protection.
+            </p>
           </div>
 
           <div className='grid gap-6 lg:grid-cols-3'>
             {testimonials.map((testimonial) => (
-              <div key={testimonial.name} className='rounded-4xl border border-gray-200 bg-slate-50 p-8 shadow-sm'>
-                <div className='mb-5 flex gap-1 text-yellow-400'>
-                  {[...Array(5)].map((_, i) => (
-                    <span key={i}>★</span>
-                  ))}
-                </div>
-                <p className='text-gray-700 leading-8 mb-8'>“{testimonial.quote}”</p>
+              <div
+                key={testimonial.name}
+                className='flex flex-col justify-between rounded-[30px] border border-slate-200/90 bg-slate-50 p-7 shadow-xs transition hover:-translate-y-1 hover:bg-white hover:shadow-lg'
+              >
                 <div>
-                  <p className='font-bold text-gray-900'>{testimonial.name}</p>
-                  <p className='text-sm text-gray-500'>{testimonial.role}</p>
+                  <div className='mb-4 flex gap-1 text-amber-400'>
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} size={16} className='fill-amber-400 text-amber-400' />
+                    ))}
+                  </div>
+                  <p className='text-base leading-relaxed text-slate-700'>“{testimonial.quote}”</p>
+                </div>
+
+                <div className='mt-7 flex items-center gap-3 border-t border-slate-200/70 pt-5'>
+                  <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-xs font-black text-white'>
+                    {testimonial.name
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')}
+                  </div>
+                  <div>
+                    <p className='text-sm font-bold text-slate-950'>{testimonial.name}</p>
+                    <p className='text-xs text-slate-500'>{testimonial.role}</p>
+                  </div>
                 </div>
               </div>
             ))}
@@ -715,45 +783,94 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* FAQ and CTA Section */}
-      <section className='py-20 px-6 bg-gradient-to-b from-slate-50 to-white'>
-        <div className='max-w-7xl mx-auto grid gap-10 lg:grid-cols-[1.05fr_0.95fr] items-start'>
-          <div className='rounded-4xl border border-gray-200 bg-white p-8 shadow-sm'>
-            <p className='text-red-500 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Quick Answers</p>
-            <h2 className='text-4xl font-bold text-gray-900 mb-8'>Common questions before booking</h2>
-            <div className='space-y-5'>
-              {faqs.map((item) => (
-                <div key={item.q} className='rounded-3xl border border-gray-200 bg-slate-50 p-5'>
-                  <h3 className='text-lg font-bold text-gray-900 mb-2'>{item.q}</h3>
-                  <p className='text-gray-600 leading-7'>{item.a}</p>
-                </div>
-              ))}
+      {/* Interactive FAQ + Split Booking Studio CTA */}
+      <section className='border-t border-slate-200 bg-[#f4f6fa] py-24 px-6'>
+        <div className='mx-auto grid max-w-7xl items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]'>
+          <div className='rounded-[32px] border border-slate-200/90 bg-white p-7 shadow-xs sm:p-9'>
+            <span className='inline-flex rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-red-600'>
+              Quick Answers
+            </span>
+            <h2 className='mt-3 text-3xl font-black tracking-tight text-slate-950'>
+              Common questions before booking
+            </h2>
+
+            <div className='mt-6 space-y-3'>
+              {faqs.map((item, idx) => {
+                const isOpen = openFaqIndex === idx
+                return (
+                  <div
+                    key={item.q}
+                    className='overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 transition'
+                  >
+                    <button
+                      type='button'
+                      onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      className='flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-bold text-slate-950'
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        size={18}
+                        className={`shrink-0 text-slate-500 transition-transform duration-300 ${
+                          isOpen ? 'rotate-180 text-red-500' : ''
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className='border-t border-slate-200/70 bg-white px-5 py-4 text-sm leading-relaxed text-slate-600'>
+                        {item.a}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          <div className='rounded-4xl bg-slate-950 text-white p-8 shadow-xl'>
-            <p className='text-red-300 font-bold text-sm tracking-[0.3em] uppercase mb-4'>Ready to book</p>
-            <h2 className='text-4xl font-bold leading-tight mb-6'>Schedule your next clean in just a few clicks</h2>
-            <p className='text-slate-300 text-lg leading-8 mb-8'>
-              Choose a service, pick a time, and we will handle the rest with a smooth confirmation process.
-            </p>
-            <div className='grid gap-4 sm:grid-cols-2 mb-8'>
-              <div className='rounded-3xl bg-white/5 p-5'>
-                <p className='text-sm uppercase tracking-[0.2em] text-red-300 mb-2'>Support</p>
-                <p className='font-semibold'>Fast response team</p>
+          <div className='relative overflow-hidden rounded-[32px] border border-slate-800 bg-[#090c14] p-8 text-white shadow-2xl sm:p-10'>
+            <div className='pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-red-600/20 blur-[80px]' />
+            <div className='relative z-10'>
+              <span className='inline-flex items-center gap-1.5 rounded-full border border-red-400/25 bg-red-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-red-200'>
+                <Sparkles size={12} /> Ready to Book
+              </span>
+              <h2 className='mt-5 text-3xl font-black leading-tight sm:text-4xl'>
+                Schedule your next clean in a few clicks
+              </h2>
+              <p className='mt-4 text-base leading-relaxed text-slate-300'>
+                Choose your detailing package, lock in an arrival slot, and track live progress from your dashboard.
+              </p>
+
+              <div className='mt-7 grid gap-3 sm:grid-cols-2'>
+                <div className='rounded-2xl border border-white/10 bg-white/[0.05] p-4'>
+                  <p className='text-xs font-bold uppercase tracking-[0.2em] text-red-300'>Support</p>
+                  <p className='mt-1 text-sm font-semibold text-white'>Fast response team</p>
+                </div>
+                <div className='rounded-2xl border border-white/10 bg-white/[0.05] p-4'>
+                  <p className='text-xs font-bold uppercase tracking-[0.2em] text-red-300'>Timing</p>
+                  <p className='mt-1 text-sm font-semibold text-white'>Flexible 9 AM – 5 PM slots</p>
+                </div>
               </div>
-              <div className='rounded-3xl bg-white/5 p-5'>
-                <p className='text-sm uppercase tracking-[0.2em] text-red-300 mb-2'>Timing</p>
-                <p className='font-semibold'>Flexible booking slots</p>
+
+              <div className='mt-8 flex flex-col gap-3 sm:flex-row'>
+                <Link
+                  href='/services/booking'
+                  className='inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-red-950/40 transition hover:opacity-95'
+                >
+                  Book Now
+                  <ArrowRight size={15} />
+                </Link>
+                <Link
+                  href='/ai-advisor'
+                  className='inline-flex items-center justify-center rounded-full border border-amber-400/35 bg-amber-400/15 px-6 py-3.5 text-sm font-bold text-amber-200 transition hover:bg-amber-400 hover:text-slate-950'
+                >
+                  AI Detailing Advisor
+                </Link>
+                <Link
+                  href='/contact'
+                  className='inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10'
+                >
+                  Contact Us
+                </Link>
               </div>
-            </div>
-            <div className='flex flex-col sm:flex-row gap-4'>
-              <Link href='/services/booking' className='inline-flex justify-center rounded-full bg-red-500 px-8 py-4 font-semibold text-white transition hover:bg-red-600'>
-                Book now
-              </Link>
-              <Link href='/contact' className='inline-flex justify-center rounded-full border border-white/15 px-8 py-4 font-semibold text-white transition hover:border-white/30 hover:bg-white/5'>
-                Contact us
-              </Link>
             </div>
           </div>
         </div>

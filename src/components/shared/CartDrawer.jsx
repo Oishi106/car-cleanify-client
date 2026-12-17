@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import {
   CheckCircle2,
+  Download,
   Lock,
   Minus,
   Plus,
@@ -14,6 +15,9 @@ import {
   X
 } from 'lucide-react'
 import { useCart } from '@/context/CartContext'
+import { resolveCatalogImage } from '@/lib/resolveImage'
+import { startStripeCheckout } from '@/lib/stripeCheckout'
+import { downloadOrderInvoice } from '@/lib/invoicePdf'
 
 const fallbackImage = '/car1.png'
 
@@ -36,7 +40,7 @@ const CartDrawer = () => {
     phone: '',
     street: '',
     city: 'Dhaka',
-    paymentMethod: 'cod',
+    paymentMethod: 'card',
     note: ''
   })
   const [checkingOut, setCheckingOut] = useState(false)
@@ -102,6 +106,26 @@ const CartDrawer = () => {
         throw new Error(payload?.message || 'Checkout failed')
       }
 
+      if (checkoutData.paymentMethod === 'card' && payload?.order?._id) {
+        try {
+          const checkout = await startStripeCheckout({
+            backendUrl,
+            token: session.user.accessToken,
+            orderId: payload.order._id
+          })
+          await clearCart()
+          setDrawerOpen(false)
+          window.location.assign(checkout.url)
+          return
+        } catch (stripeErr) {
+          setCheckoutError(
+            stripeErr instanceof Error
+              ? `${stripeErr.message} Your order was saved — pay anytime from My Bookings.`
+              : 'Stripe checkout unavailable. Order saved.'
+          )
+        }
+      }
+
       setPlacedOrder(payload?.order || null)
       await clearCart()
     } catch (err) {
@@ -152,13 +176,26 @@ const CartDrawer = () => {
               <p className='mt-1 text-sm font-semibold text-slate-800'>
                 Total: ৳{Number(placedOrder.totalPrice || 0).toLocaleString()}
               </p>
-              <Link
-                href='/dashboard/my-bookings'
-                onClick={() => setDrawerOpen(false)}
-                className='mt-5 inline-flex rounded-full bg-slate-950 px-6 py-3 text-sm font-bold text-white transition hover:bg-red-600'
-              >
-                View Order in Dashboard
-              </Link>
+              <div className='mt-5 flex flex-wrap justify-center gap-2.5'>
+                <button
+                  type='button'
+                  onClick={() => downloadOrderInvoice(placedOrder, session?.user?.email)}
+                  className='inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-5 py-2.5 text-xs font-bold text-white transition hover:opacity-95'
+                >
+                  <Download size={14} />
+                  PDF Invoice
+                </button>
+                <Link
+                  href='/dashboard/my-bookings'
+                  onClick={() => setDrawerOpen(false)}
+                  className='inline-flex rounded-full bg-slate-950 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800'
+                >
+                  View Order
+                </Link>
+              </div>
+              {checkoutError && (
+                <p className='mt-3 text-xs font-semibold text-amber-800'>{checkoutError}</p>
+              )}
             </div>
           ) : cartItems.length === 0 ? (
             <div className='rounded-3xl border border-dashed border-slate-300 p-10 text-center'>
@@ -181,10 +218,11 @@ const CartDrawer = () => {
                 {cartItems.map((item) => (
                   <div key={item.id} className='flex items-center gap-4 rounded-2xl border border-slate-200 p-3'>
                     <img
-                      src={item.image || fallbackImage}
+                      src={resolveCatalogImage(item.image, item.name, fallbackImage)}
                       alt={item.name}
                       className='h-16 w-16 rounded-xl object-cover'
                       onError={(e) => {
+                        e.currentTarget.onerror = null
                         e.currentTarget.src = fallbackImage
                       }}
                     />
@@ -281,24 +319,37 @@ const CartDrawer = () => {
                       className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-red-500 focus:bg-white'
                     />
                   </div>
-                  <select
-                    value={checkoutData.paymentMethod}
-                    onChange={(e) => setCheckoutData((p) => ({ ...p, paymentMethod: e.target.value }))}
-                    className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-red-500 focus:bg-white'
-                  >
-                    <option value='cod'>Cash on Delivery</option>
-                    <option value='bkash'>bKash</option>
-                    <option value='nagad'>Nagad</option>
-                    <option value='card'>Card</option>
-                    <option value='bank'>Bank Transfer</option>
-                  </select>
+                  <div className='space-y-2'>
+                    <select
+                      value={checkoutData.paymentMethod}
+                      onChange={(e) => setCheckoutData((p) => ({ ...p, paymentMethod: e.target.value }))}
+                      className='w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-red-500 focus:bg-white'
+                    >
+                      <option value='card'>Card (Stripe Online Checkout)</option>
+                      <option value='cod'>Cash on Delivery</option>
+                      <option value='bkash'>bKash</option>
+                      <option value='nagad'>Nagad</option>
+                      <option value='bank'>Bank Transfer</option>
+                    </select>
+                    {checkoutData.paymentMethod === 'card' && (
+                      <p className='rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-semibold text-indigo-800'>
+                        Powered by Stripe — Redirects you to Stripe&apos;s official checkout page to pay securely by card.
+                      </p>
+                    )}
+                  </div>
 
                   <button
                     type='submit'
                     disabled={checkingOut}
                     className='w-full rounded-full bg-linear-to-r from-red-600 to-orange-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg transition hover:opacity-95 disabled:opacity-60'
                   >
-                    {checkingOut ? 'Placing Order...' : `Place Order (৳${cartTotal.toLocaleString()})`}
+                    {checkingOut
+                      ? checkoutData.paymentMethod === 'card'
+                        ? 'Opening Stripe Checkout...'
+                        : 'Placing Order...'
+                      : checkoutData.paymentMethod === 'card'
+                        ? `Pay with Stripe (৳${cartTotal.toLocaleString()})`
+                        : `Place Order (৳${cartTotal.toLocaleString()})`}
                   </button>
                 </form>
               )}
