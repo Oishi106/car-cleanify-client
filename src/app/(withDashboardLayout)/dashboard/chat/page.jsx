@@ -6,6 +6,7 @@ import { Headphones, RefreshCw } from 'lucide-react'
 import ChatConversationView from '@/components/chat/ChatConversationView'
 import { useChatSocket } from '@/hooks/useChatSocket'
 import { uploadVoiceAndSend } from '@/lib/chatVoice'
+import { applyMessageDeleted, deleteChatMessage } from '@/lib/chatDelete'
 
 const MemberChatPage = () => {
   const { data: session, status: sessionStatus } = useSession()
@@ -85,6 +86,13 @@ const MemberChatPage = () => {
     [backendUrl, token]
   )
 
+  const handleSocketMessageDeleted = useCallback(
+    (payload) => {
+      setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+    },
+    [session?.user?.id]
+  )
+
   const handleSocketTyping = useCallback((payload) => {
     if (payload?.senderRole === 'admin') {
       setAdminTypingMode(payload.isTyping ? payload.mode || 'typing' : '')
@@ -96,6 +104,7 @@ const MemberChatPage = () => {
     token,
     enabled: sessionStatus === 'authenticated',
     onNewMessage: handleSocketNewMessage,
+    onMessageDeleted: handleSocketMessageDeleted,
     onTyping: handleSocketTyping
   })
 
@@ -161,6 +170,17 @@ const MemberChatPage = () => {
     }
   }
 
+  const handleDeleteMessage = async (msg, mode) => {
+    setError('')
+    const payload = await deleteChatMessage({
+      backendUrl,
+      token,
+      messageId: msg._id,
+      mode
+    })
+    setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+  }
+
   return (
     <div className='min-h-screen bg-[#f4f6fa] text-slate-900'>
       <header className='sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-6 py-4 backdrop-blur-xl'>
@@ -202,6 +222,7 @@ const MemberChatPage = () => {
             onInputChange={handleInputChange}
             onSend={handleSend}
             onSendVoice={handleSendVoice}
+            onDeleteMessage={handleDeleteMessage}
             onRecordingChange={(active) => emitTyping(null, active, 'recording')}
             sending={sending}
             loading={loading}

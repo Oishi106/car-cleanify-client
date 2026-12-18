@@ -95,27 +95,27 @@ const VoiceMessageBubble = ({ audioUrl, duration = 0, isOwn = false, viewerRole 
   const metaColor = isOwn ? 'text-white/80' : 'text-slate-500'
 
   return (
-    <div className='min-w-[215px] max-w-[270px] space-y-1.5'>
+    <div className='w-full min-w-[175px] max-w-[240px] space-y-1.5 sm:min-w-[210px] sm:max-w-[260px]'>
       <audio ref={audioRef} src={audioUrl} preload='metadata' className='hidden' />
 
-      <div className='flex items-center gap-2.5'>
+      <div className='flex items-center gap-2'>
         <button
           type='button'
           onClick={togglePlay}
           aria-label={playing ? 'Pause voice message' : 'Play voice message'}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-xs transition ${buttonClasses}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-xs transition sm:h-9 sm:w-9 ${buttonClasses}`}
         >
-          {playing ? <Pause size={15} fill='currentColor' /> : <Play size={15} fill='currentColor' className='ml-0.5' />}
+          {playing ? <Pause size={14} fill='currentColor' /> : <Play size={14} fill='currentColor' className='ml-0.5' />}
         </button>
 
-        <div className='flex flex-1 items-center gap-[3px]' role='slider' aria-label='Voice progress' aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className='flex min-w-0 flex-1 items-center justify-between gap-[2px]' role='slider' aria-label='Voice progress' aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
           {BAR_HEIGHTS.map((height, idx) => (
             <button
               key={idx}
               type='button'
               onClick={() => handleSeek(idx)}
               style={{ height: `${Math.max(8, Math.round(height * 0.26))}px` }}
-              className={`w-[3px] rounded-full transition-colors ${
+              className={`w-[2.5px] shrink-0 rounded-full transition-colors sm:w-[3px] ${
                 idx < activeBarCount ? activeBarColor : idleBarColor
               }`}
               aria-label={`Jump to ${Math.round(((idx + 1) / BAR_HEIGHTS.length) * 100)}%`}

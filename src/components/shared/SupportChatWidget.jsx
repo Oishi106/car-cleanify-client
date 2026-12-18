@@ -7,6 +7,7 @@ import { MessageCircle, X } from 'lucide-react'
 import ChatConversationView from '@/components/chat/ChatConversationView'
 import { useChatSocket } from '@/hooks/useChatSocket'
 import { uploadVoiceAndSend } from '@/lib/chatVoice'
+import { applyMessageDeleted, deleteChatMessage } from '@/lib/chatDelete'
 
 const SupportChatWidget = () => {
   const { data: session, status: sessionStatus } = useSession()
@@ -85,6 +86,13 @@ const SupportChatWidget = () => {
     [backendUrl, open, token]
   )
 
+  const handleMessageDeleted = useCallback(
+    (payload) => {
+      setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+    },
+    [session?.user?.id]
+  )
+
   const handleTyping = useCallback((payload) => {
     if (payload?.senderRole === 'admin') {
       setAdminTypingMode(payload.isTyping ? payload.mode || 'typing' : '')
@@ -96,6 +104,7 @@ const SupportChatWidget = () => {
     token,
     enabled: isMember && !hiddenRoute,
     onNewMessage: handleNewMessage,
+    onMessageDeleted: handleMessageDeleted,
     onTyping: handleTyping
   })
 
@@ -150,6 +159,16 @@ const SupportChatWidget = () => {
     }
   }
 
+  const handleDeleteMessage = async (msg, mode) => {
+    const payload = await deleteChatMessage({
+      backendUrl,
+      token,
+      messageId: msg._id,
+      mode
+    })
+    setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+  }
+
   return (
     <div className='fixed bottom-5 right-5 z-40'>
       {open ? (
@@ -178,6 +197,7 @@ const SupportChatWidget = () => {
               onInputChange={handleInputChange}
               onSend={handleSend}
               onSendVoice={handleSendVoice}
+              onDeleteMessage={handleDeleteMessage}
               onRecordingChange={(active) => emitTyping(null, active, 'recording')}
               sending={sending}
               loading={loading}

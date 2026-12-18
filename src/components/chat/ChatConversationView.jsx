@@ -1,7 +1,18 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Loader2, MessageSquare, Mic, Package, Send, Trash2, Wifi } from 'lucide-react'
+import {
+  Ban,
+  Loader2,
+  MessageSquare,
+  Mic,
+  MoreVertical,
+  Package,
+  RotateCcw,
+  Send,
+  Trash2,
+  Wifi
+} from 'lucide-react'
 import VoiceMessageBubble from './VoiceMessageBubble'
 
 const formatTime = (value) => {
@@ -40,6 +51,7 @@ const ChatConversationView = ({
   onInputChange,
   onSend,
   onSendVoice,
+  onDeleteMessage,
   onRecordingChange,
   sending,
   loading,
@@ -64,6 +76,39 @@ const ChatConversationView = ({
   const [recordingSeconds, setRecordingSeconds] = useState(0)
   const [sendingVoice, setSendingVoice] = useState(false)
   const [micError, setMicError] = useState('')
+  const [menuMessageId, setMenuMessageId] = useState('')
+  const [deletingMessageId, setDeletingMessageId] = useState('')
+  const [actionError, setActionError] = useState('')
+
+  useEffect(() => {
+    if (!menuMessageId) return undefined
+
+    const closeMenu = () => setMenuMessageId('')
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuMessageId('')
+    }
+
+    window.addEventListener('click', closeMenu)
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      window.removeEventListener('click', closeMenu)
+      window.removeEventListener('keydown', handleKey)
+    }
+  }, [menuMessageId])
+
+  const handleDeleteChoice = async (msg, mode) => {
+    if (!onDeleteMessage || !msg?._id || deletingMessageId) return
+    setMenuMessageId('')
+    setActionError('')
+    setDeletingMessageId(msg._id)
+    try {
+      await onDeleteMessage(msg, mode)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not delete message')
+    } finally {
+      setDeletingMessageId('')
+    }
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -205,7 +250,7 @@ const ChatConversationView = ({
       </div>
 
       {/* Messages Feed */}
-      <div className={`flex-1 space-y-3 overflow-y-auto bg-[#f7f8fb] ${compact ? 'p-3.5' : 'p-5'}`}>
+      <div className={`flex-1 space-y-3 overflow-y-auto overflow-x-hidden bg-[#f7f8fb] ${compact ? 'p-3' : 'p-5'}`}>
         {loading ? (
           <div className='flex h-40 items-center justify-center text-sm text-slate-500'>
             <Loader2 size={18} className='mr-2 animate-spin text-red-500' />
@@ -220,55 +265,125 @@ const ChatConversationView = ({
             <p className='mt-1 max-w-xs text-xs leading-relaxed text-slate-500'>{emptyDescription}</p>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, msgIndex) => {
             const isOwn = msg.senderRole === viewerRole
-            const order = msg.orderRef && typeof msg.orderRef === 'object' ? msg.orderRef : null
+            const isUnsent = Boolean(msg.isDeletedForEveryone)
+            const isMenuOpen = menuMessageId === msg._id
+            const isDeleting = deletingMessageId === msg._id
+            const openUpward = messages.length > 1 && msgIndex >= messages.length - 2
+            const order = !isUnsent && msg.orderRef && typeof msg.orderRef === 'object' ? msg.orderRef : null
 
             return (
-              <div key={msg._id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[82%] space-y-1 ${isOwn ? 'items-end' : 'items-start'}`}>
+              <div key={msg._id} className={`group flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                <div className={`min-w-0 space-y-1 ${compact ? 'max-w-[92%]' : 'max-w-[82%]'} ${isOwn ? 'items-end' : 'items-start'}`}>
                   <div className={`flex items-center gap-2 text-[11px] font-semibold text-slate-400 ${isOwn ? 'justify-end' : 'justify-start'}`}>
                     <span>{isOwn ? 'You' : msg.senderName || (msg.senderRole === 'admin' ? 'Support Team' : 'Customer')}</span>
                     <span>·</span>
                     <span>{formatTime(msg.createdAt)}</span>
                   </div>
 
-                  <div
-                    className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-xs ${
-                      isOwn
-                        ? viewerRole === 'admin'
-                          ? 'rounded-br-sm bg-slate-950 text-white'
-                          : 'rounded-br-sm bg-linear-to-r from-red-600 to-orange-500 text-white'
-                        : 'rounded-bl-sm border border-slate-200 bg-white text-slate-800'
-                    }`}
-                  >
-                    {order && (
+                  <div className={`relative flex items-center gap-1.5 ${isOwn ? 'flex-row' : 'flex-row-reverse'}`}>
+                    {onDeleteMessage && (
                       <div
-                        className={`mb-2 inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
-                          isOwn ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700'
-                        }`}
+                        className='relative shrink-0'
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Package size={12} />
-                        <span>
-                          Booking #{String(order._id).slice(-6)} · {order.status} · ৳{Number(order.totalPrice || 0).toLocaleString()}
-                        </span>
+                        <button
+                          type='button'
+                          disabled={isDeleting}
+                          onClick={() => setMenuMessageId(isMenuOpen ? '' : msg._id)}
+                          aria-label='Message options'
+                          title='Message options'
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200/80 hover:text-slate-700 ${
+                            isMenuOpen ? 'bg-slate-200/80 text-slate-800 opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'
+                          }`}
+                        >
+                          {isDeleting ? (
+                            <Loader2 size={13} className='animate-spin text-red-500' />
+                          ) : (
+                            <MoreVertical size={14} />
+                          )}
+                        </button>
+
+                        {isMenuOpen && (
+                          <div
+                            className={`absolute z-30 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl ${
+                              openUpward ? 'bottom-8' : 'top-8'
+                            } ${isOwn ? 'left-0' : 'right-0'}`}
+                          >
+                            {isOwn && !isUnsent && (
+                              <button
+                                type='button'
+                                onClick={() => handleDeleteChoice(msg, 'everyone')}
+                                className='flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50'
+                              >
+                                <RotateCcw size={13} />
+                                Unsend for everyone
+                              </button>
+                            )}
+                            <button
+                              type='button'
+                              onClick={() => handleDeleteChoice(msg, 'me')}
+                              className='flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100'
+                            >
+                              <Trash2 size={13} />
+                              Delete for me
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {msg.audioUrl ? (
-                      <VoiceMessageBubble
-                        audioUrl={msg.audioUrl}
-                        duration={msg.audioDuration}
-                        isOwn={isOwn}
-                        viewerRole={viewerRole}
-                      />
-                    ) : null}
+                    <div
+                      className={`min-w-0 rounded-2xl text-sm leading-relaxed shadow-xs ${
+                        compact ? 'px-3 py-2' : 'px-4 py-2.5'
+                      } ${
+                        isUnsent
+                          ? 'border border-dashed border-slate-300 bg-slate-100/90 text-slate-500 italic'
+                          : isOwn
+                            ? viewerRole === 'admin'
+                              ? 'rounded-br-sm bg-slate-950 text-white'
+                              : 'rounded-br-sm bg-linear-to-r from-red-600 to-orange-500 text-white'
+                            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-800'
+                      }`}
+                    >
+                      {isUnsent ? (
+                        <p className='inline-flex items-center gap-1.5 text-xs'>
+                          <Ban size={13} className='shrink-0 text-slate-400' />
+                          <span>{isOwn ? 'You unsent this message' : 'This message was deleted'}</span>
+                        </p>
+                      ) : (
+                        <>
+                          {order && (
+                            <div
+                              className={`mb-2 inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                                isOwn ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              <Package size={12} />
+                              <span>
+                                Booking #{String(order._id).slice(-6)} · {order.status} · ৳{Number(order.totalPrice || 0).toLocaleString()}
+                              </span>
+                            </div>
+                          )}
 
-                    {msg.text ? (
-                      <p className={`whitespace-pre-wrap break-words ${msg.audioUrl ? 'mt-2' : ''}`}>
-                        {msg.text}
-                      </p>
-                    ) : null}
+                          {msg.audioUrl ? (
+                            <VoiceMessageBubble
+                              audioUrl={msg.audioUrl}
+                              duration={msg.audioDuration}
+                              isOwn={isOwn}
+                              viewerRole={viewerRole}
+                            />
+                          ) : null}
+
+                          {msg.text ? (
+                            <p className={`whitespace-pre-wrap break-words ${msg.audioUrl ? 'mt-2' : ''}`}>
+                              {msg.text}
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -293,9 +408,9 @@ const ChatConversationView = ({
 
       {/* Composer */}
       <form onSubmit={onSend} className={`border-t border-slate-200 bg-white ${compact ? 'p-3' : 'p-4'}`}>
-        {micError && (
+        {(micError || actionError) && (
           <p className='mb-2 rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600'>
-            {micError}
+            {actionError || micError}
           </p>
         )}
 

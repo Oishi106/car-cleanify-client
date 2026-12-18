@@ -8,16 +8,17 @@ export const useChatSocket = ({
   token,
   enabled = true,
   onNewMessage,
+  onMessageDeleted,
   onTyping,
   onThreadRead
 }) => {
   const socketRef = useRef(null)
-  const callbacksRef = useRef({ onNewMessage, onTyping, onThreadRead })
+  const callbacksRef = useRef({ onNewMessage, onMessageDeleted, onTyping, onThreadRead })
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    callbacksRef.current = { onNewMessage, onTyping, onThreadRead }
-  }, [onNewMessage, onTyping, onThreadRead])
+    callbacksRef.current = { onNewMessage, onMessageDeleted, onTyping, onThreadRead }
+  }, [onNewMessage, onMessageDeleted, onTyping, onThreadRead])
 
   useEffect(() => {
     if (!enabled || !backendUrl || !token) {
@@ -38,6 +39,10 @@ export const useChatSocket = ({
 
     socket.on('chat:new_message', (payload) => {
       callbacksRef.current.onNewMessage?.(payload)
+    })
+
+    socket.on('chat:message_deleted', (payload) => {
+      callbacksRef.current.onMessageDeleted?.(payload)
     })
 
     socket.on('chat:typing', (payload) => {

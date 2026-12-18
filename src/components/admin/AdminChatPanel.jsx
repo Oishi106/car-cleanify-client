@@ -1,12 +1,15 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { MessageSquare, Search } from 'lucide-react'
 import ChatConversationView from '@/components/chat/ChatConversationView'
 import { useChatSocket } from '@/hooks/useChatSocket'
 import { uploadVoiceAndSend } from '@/lib/chatVoice'
+import { applyMessageDeleted, deleteChatMessage } from '@/lib/chatDelete'
 
 const AdminChatPanel = ({ backendUrl, token, onUnreadCountChange }) => {
+  const { data: session } = useSession()
   const [threads, setThreads] = useState([])
   const [selectedUserId, setSelectedUserId] = useState('')
   const [messages, setMessages] = useState([])
@@ -137,6 +140,17 @@ const AdminChatPanel = ({ backendUrl, token, onUnreadCountChange }) => {
     [backendUrl, loadThreads, token]
   )
 
+  const handleMessageDeleted = useCallback(
+    (payload) => {
+      if (!payload?.messageId) return
+      if (selectedUserIdRef.current === payload.threadId) {
+        setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+      }
+      loadThreads()
+    },
+    [loadThreads, session?.user?.id]
+  )
+
   const handleTyping = useCallback((payload) => {
     if (payload?.senderRole === 'user' && payload?.threadId) {
       const actionText =
@@ -160,6 +174,7 @@ const AdminChatPanel = ({ backendUrl, token, onUnreadCountChange }) => {
     token,
     enabled: Boolean(backendUrl && token),
     onNewMessage: handleNewMessage,
+    onMessageDeleted: handleMessageDeleted,
     onTyping: handleTyping,
     onThreadRead: handleThreadRead
   })
@@ -240,6 +255,18 @@ const AdminChatPanel = ({ backendUrl, token, onUnreadCountChange }) => {
         prev.some((item) => item._id === message._id) ? prev : [...prev, message]
       )
     }
+  }
+
+  const handleDeleteMessage = async (msg, mode) => {
+    setError('')
+    const payload = await deleteChatMessage({
+      backendUrl,
+      token,
+      messageId: msg._id,
+      mode
+    })
+    setMessages((prev) => applyMessageDeleted(prev, payload, session?.user?.id))
+    loadThreads()
   }
 
   return (
@@ -329,6 +356,7 @@ const AdminChatPanel = ({ backendUrl, token, onUnreadCountChange }) => {
             onInputChange={handleInputChange}
             onSend={handleSend}
             onSendVoice={handleSendVoice}
+            onDeleteMessage={handleDeleteMessage}
             onRecordingChange={(active) => selectedUserId && emitTyping(selectedUserId, active, 'recording')}
             sending={sending}
             loading={loadingMessages}
