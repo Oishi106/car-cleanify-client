@@ -4,6 +4,7 @@ import Link from 'next/link'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -207,7 +208,13 @@ const HomePage = () => {
   }, [services])
 
   const marqueeServices = useMemo(
-    () => services.map((svc) => ({ _id: svc._id, name: svc.name, slug: svc.slug })),
+    () =>
+      services.map((svc) => ({
+        _id: svc._id,
+        name: svc.name,
+        slug: svc.slug,
+        price: getEffectivePrice(svc)
+      })),
     [services]
   )
 
@@ -270,14 +277,25 @@ const HomePage = () => {
       <style>{`
         @keyframes scroll {
           0% {
-            transform: translateX(0);
+            transform: translate3d(0, 0, 0);
           }
           100% {
-            transform: translateX(-50%);
+            transform: translate3d(-50%, 0, 0);
           }
         }
         .scrolling-container {
-          animation: scroll 30s linear infinite;
+          display: flex;
+          width: max-content;
+          animation: scroll 44s linear infinite;
+          will-change: transform;
+        }
+        .marquee-wrapper:hover .scrolling-container {
+          animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .scrolling-container {
+            animation: none;
+          }
         }
         @keyframes countUp {
           0% {
@@ -422,32 +440,59 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* Scrolling Services Section */}
+      {/* Scrolling Services Strip — Chrome Obsidian Studio Marquee */}
       {marqueeServices.length > 0 && (
-        <div className='w-full bg-gray-900 py-8 overflow-hidden'>
-          <div className='scrolling-container flex whitespace-nowrap'>
-            {[0, 1].map((copyIdx) =>
-              marqueeServices.map((service, index) => (
-                <div
-                  key={`marquee-${copyIdx}-${service._id || service.slug || index}`}
-                  className='flex items-center gap-8 px-8 min-w-max'
-                >
-                  <Link
-                    href={`/services/${service.slug}`}
-                    className='text-white font-semibold text-lg transition hover:text-red-400'
+        <div className='marquee-wrapper relative w-full overflow-hidden border-b border-white/10 bg-[#070a11] py-5 sm:py-6'>
+          {/* Top Crimson-Amber Hairline Accent */}
+          <div className='pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/75 to-transparent' />
+          {/* Subtle Studio Grid & Ambient Top Glow */}
+          <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(239,68,68,0.16),_transparent_65%)]' />
+          <div className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:36px_36px]' />
+
+          {/* Dual-Edge Smooth Fade Masks */}
+          <div className='pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#070a11] via-[#070a11]/85 to-transparent sm:w-32' />
+          <div className='pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#070a11] via-[#070a11]/85 to-transparent sm:w-32' />
+
+          <div
+            className='scrolling-container relative items-center'
+            style={{
+              animationDuration: `${Math.max(34, marqueeServices.length * 3.4)}s`
+            }}
+          >
+            {[0, 1].map((copyIdx) => (
+              <div
+                key={`marquee-track-${copyIdx}`}
+                aria-hidden={copyIdx === 1}
+                className='flex shrink-0 items-center'
+              >
+                {marqueeServices.map((service, index) => (
+                  <div
+                    key={`marquee-${copyIdx}-${service._id || service.slug || index}`}
+                    className='flex shrink-0 items-center'
                   >
-                    {service.name}
-                  </Link>
-                  <svg
-                    className='w-5 h-5 text-red-500 flex-shrink-0'
-                    fill='currentColor'
-                    viewBox='0 0 24 24'
-                  >
-                    <path d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z' />
-                  </svg>
-                </div>
-              ))
-            )}
+                    <Link
+                      href={`/services/${service.slug}`}
+                      tabIndex={copyIdx === 1 ? -1 : undefined}
+                      className='group inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.08] to-white/[0.02] px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-red-500/50 hover:from-red-500/[0.15] hover:to-orange-500/[0.05] hover:shadow-[0_10px_28px_rgba(239,68,68,0.22)]'
+                    >
+                      <span className='h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-red-500 to-amber-400 shadow-[0_0_10px_rgba(239,68,68,0.9)]' />
+                      <span className='whitespace-nowrap text-xs font-bold uppercase tracking-[0.07em] text-slate-100 transition-colors group-hover:text-white sm:text-[13px]'>
+                        {service.name}
+                      </span>
+                      <span className='rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11px] font-bold text-red-300 transition-colors group-hover:bg-red-500 group-hover:text-white'>
+                        {formatBDT(service.price)}
+                      </span>
+                      <ArrowUpRight
+                        size={13}
+                        className='shrink-0 text-slate-400 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white'
+                      />
+                    </Link>
+
+                    <span className='mx-3 h-1.5 w-1.5 shrink-0 rotate-45 rounded-[1px] bg-gradient-to-br from-red-500/70 to-orange-400/30 sm:mx-3.5' />
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       )}
