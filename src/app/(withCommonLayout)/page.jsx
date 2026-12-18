@@ -138,14 +138,62 @@ const HomePage = () => {
         })
         const data = await res.json().catch(() => null)
 
-        if (!res.ok || !data?.success) {
-          throw new Error(data?.message || 'Unable to load live studio data')
+        if (res.ok && data?.success) {
+          if (!active) return
+          setServices(Array.isArray(data.services) ? data.services : [])
+          setReviews(Array.isArray(data.reviews) ? data.reviews : [])
+          setStats(data.stats || null)
+          return
         }
 
+        // Graceful fallback to /api/products when backend deployment has not yet picked up /home-summary
+        const fallbackRes = await fetch(`${backendUrl}/api/products?limit=50`, {
+          signal: controller.signal
+        })
+        const fallbackData = await fallbackRes.json().catch(() => null)
+
+        if (!fallbackRes.ok || !fallbackData?.success) {
+          throw new Error(data?.message || fallbackData?.message || 'Unable to load live studio data')
+        }
+
+        const liveServices = Array.isArray(fallbackData.products) ? fallbackData.products : []
+        const liveReviews = []
+        let ratingSum = 0
+        let ratedCount = 0
+
+        for (const svc of liveServices) {
+          if (typeof svc.rating === 'number' && svc.rating > 0) {
+            ratingSum += svc.rating
+            ratedCount += 1
+          }
+          if (Array.isArray(svc.reviews)) {
+            for (const rev of svc.reviews) {
+              liveReviews.push({
+                _id: rev._id,
+                name: rev.name,
+                rating: rev.rating,
+                comment: rev.comment,
+                createdAt: rev.createdAt,
+                serviceName: svc.name,
+                serviceSlug: svc.slug
+              })
+            }
+          }
+        }
+
+        liveReviews.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+
         if (!active) return
-        setServices(Array.isArray(data.services) ? data.services : [])
-        setReviews(Array.isArray(data.reviews) ? data.reviews : [])
-        setStats(data.stats || null)
+        setServices(liveServices)
+        setReviews(liveReviews.slice(0, 6))
+        setStats({
+          totalServices: fallbackData.total ?? liveServices.length,
+          totalBookings: 0,
+          completedBookings: 0,
+          totalCustomers: 0,
+          totalReviews: liveReviews.length,
+          averageRating: ratedCount > 0 ? Number((ratingSum / ratedCount).toFixed(1)) : 0
+        })
       } catch (err) {
         if (err?.name === 'AbortError' || !active) return
         setFetchError(err instanceof Error ? err.message : 'Unable to load live studio data')
