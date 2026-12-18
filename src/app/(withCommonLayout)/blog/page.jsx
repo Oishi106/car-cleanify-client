@@ -1,33 +1,90 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Clock, Search, Sparkles } from 'lucide-react'
-import { blogCategories, blogPosts } from '@/data/blogPosts'
+import { ArrowRight, BookOpen, Clock, Eye, RefreshCw, Search, Sparkles } from 'lucide-react'
 
 const fallbackBlogImage = '/car1.png'
 
 const BlogPage = () => {
+  const [posts, setPosts] = useState([])
+  const [categories, setCategories] = useState(['All'])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [activeCategory, setActiveCategory] = useState('All')
   const [searchTerm, setSearchTerm] = useState('')
 
+  const backendUrl = useMemo(() => {
+    const value = process.env.NEXT_PUBLIC_BACKEND_URL
+    return value ? value.replace(/\/$/, '') : ''
+  }, [])
+
+  useEffect(() => {
+    if (!backendUrl) {
+      setError('Backend URL is not configured.')
+      setLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+    let active = true
+
+    const loadBlogs = async () => {
+      setLoading(true)
+      setError('')
+
+      try {
+        const res = await fetch(`${backendUrl}/api/blogs`, {
+          signal: controller.signal
+        })
+        const data = await res.json().catch(() => null)
+
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Unable to load blog articles')
+        }
+
+        if (!active) return
+        setPosts(Array.isArray(data.posts) ? data.posts : [])
+        setCategories(
+          Array.isArray(data.categories) && data.categories.length > 0
+            ? data.categories
+            : ['All']
+        )
+      } catch (err) {
+        if (err?.name === 'AbortError' || !active) return
+        setError(err instanceof Error ? err.message : 'Unable to load blog articles')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadBlogs()
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [backendUrl, reloadKey])
+
   const featuredPost = useMemo(
-    () => blogPosts.find((post) => post.featured) || blogPosts[0],
-    []
+    () => posts.find((post) => post.featured) || posts[0] || null,
+    [posts]
   )
 
   const filteredPosts = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
-    return blogPosts.filter((post) => {
+    return posts.filter((post) => {
       const matchesCat = activeCategory === 'All' || post.category === activeCategory
       const matchesQuery =
         !query ||
-        post.title.toLowerCase().includes(query) ||
-        post.excerpt.toLowerCase().includes(query) ||
-        post.category.toLowerCase().includes(query)
+        post.title?.toLowerCase().includes(query) ||
+        post.excerpt?.toLowerCase().includes(query) ||
+        post.category?.toLowerCase().includes(query)
       return matchesCat && matchesQuery
     })
-  }, [activeCategory, searchTerm])
+  }, [posts, activeCategory, searchTerm])
 
   const showSpotlight = activeCategory === 'All' && !searchTerm.trim() && featuredPost
   const gridPosts = showSpotlight
@@ -68,7 +125,7 @@ const BlogPage = () => {
         <div className='mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4'>
           <div className='overflow-x-auto pb-1 sm:pb-0'>
             <div className='flex min-w-max gap-2'>
-              {blogCategories.map((category) => (
+              {categories.map((category) => (
                 <button
                   key={category}
                   type='button'
@@ -100,137 +157,190 @@ const BlogPage = () => {
       {/* Editorial Body */}
       <section className='bg-[#f4f6fa] py-16'>
         <div className='mx-auto max-w-7xl space-y-12 px-6'>
-          {/* Featured Article Spotlight */}
-          {showSpotlight && (
-            <article className='grid overflow-hidden rounded-[32px] border border-slate-200/80 bg-white shadow-sm transition hover:shadow-xl lg:grid-cols-[1.15fr_0.85fr]'>
-              <Link href={`/blog/${featuredPost.slug}`} className='relative min-h-[300px] overflow-hidden bg-slate-100'>
-                <img
-                  src={featuredPost.image || fallbackBlogImage}
-                  alt={featuredPost.title}
-                  className='h-full w-full object-cover transition duration-700 hover:scale-105'
-                  onError={(e) => {
-                    e.currentTarget.src = fallbackBlogImage
-                  }}
-                />
-                <span className='absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow'>
-                  <Sparkles size={12} />
-                  Featured Guide
-                </span>
-              </Link>
-
-              <div className='flex flex-col justify-between p-8 md:p-10'>
-                <div>
-                  <div className='mb-4 flex flex-wrap items-center gap-3 text-xs font-bold'>
-                    <span className='rounded-full bg-red-50 px-3 py-1 uppercase tracking-wider text-red-600'>
-                      {featuredPost.category}
-                    </span>
-                    <span className='inline-flex items-center gap-1 text-slate-500'>
-                      <Clock size={13} />
-                      {featuredPost.readTime}
-                    </span>
-                    <span className='text-slate-400'>{featuredPost.publishedAt}</span>
-                  </div>
-
-                  <Link href={`/blog/${featuredPost.slug}`}>
-                    <h2 className='text-2xl font-black leading-snug text-slate-950 transition hover:text-red-600 sm:text-3xl'>
-                      {featuredPost.title}
-                    </h2>
-                  </Link>
-
-                  <p className='mt-4 text-sm leading-relaxed text-slate-600 sm:text-base'>
-                    {featuredPost.excerpt}
-                  </p>
-                </div>
-
-                <div className='mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5'>
-                  <div className='flex items-center gap-3'>
-                    <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-xs font-black text-white'>
-                      {featuredPost.author.initials}
-                    </div>
-                    <div>
-                      <p className='text-sm font-bold text-slate-950'>{featuredPost.author.name}</p>
-                      <p className='text-xs text-slate-500'>{featuredPost.author.role}</p>
-                    </div>
-                  </div>
-
-                  <Link
-                    href={`/blog/${featuredPost.slug}`}
-                    className='inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-600'
-                  >
-                    Read More
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
+          {loading ? (
+            <div className='space-y-8'>
+              <div className='h-80 rounded-[32px] border border-slate-200 bg-white animate-pulse' />
+              <div className='grid gap-6 md:grid-cols-2 lg:grid-cols-3'>
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className='h-96 rounded-[28px] border border-slate-200 bg-white animate-pulse'
+                  />
+                ))}
               </div>
-            </article>
-          )}
-
-          {/* Articles Grid */}
-          {gridPosts.length === 0 ? (
-            <div className='rounded-[32px] border border-dashed border-slate-300 bg-white p-14 text-center'>
-              <h3 className='text-xl font-black text-slate-900'>No matching articles</h3>
-              <p className='mt-2 text-sm text-slate-500'>Try clearing your search or selecting another category.</p>
+            </div>
+          ) : error ? (
+            <div className='rounded-[32px] border border-slate-200 bg-white p-14 text-center'>
+              <h3 className='text-xl font-black text-slate-900'>{error}</h3>
+              <p className='mt-2 text-sm text-slate-500'>
+                Ensure the backend server is running to load CarCleanify journal articles.
+              </p>
+              <button
+                type='button'
+                onClick={() => setReloadKey((prev) => prev + 1)}
+                className='mt-5 inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-600'
+              >
+                <RefreshCw size={14} />
+                Retry
+              </button>
             </div>
           ) : (
-            <div className='grid gap-6 md:grid-cols-2 lg:grid-cols-3'>
-              {gridPosts.map((post) => (
-                <article
-                  key={post.slug}
-                  className='group flex flex-col overflow-hidden rounded-[28px] border border-slate-200/90 bg-white shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-xl'
-                >
-                  <Link href={`/blog/${post.slug}`} className='relative h-52 overflow-hidden bg-slate-100'>
+            <>
+              {/* Featured Article Spotlight */}
+              {showSpotlight && (
+                <article className='grid overflow-hidden rounded-[32px] border border-slate-200/80 bg-white shadow-sm transition hover:shadow-xl lg:grid-cols-[1.15fr_0.85fr]'>
+                  <Link href={`/blog/${featuredPost.slug}`} className='relative min-h-[300px] overflow-hidden bg-slate-100'>
                     <img
-                      src={post.image || fallbackBlogImage}
-                      alt={post.title}
-                      className='h-full w-full object-cover transition duration-500 group-hover:scale-105'
+                      src={featuredPost.image || fallbackBlogImage}
+                      alt={featuredPost.title}
+                      className='h-full w-full object-cover transition duration-700 hover:scale-105'
                       onError={(e) => {
                         e.currentTarget.src = fallbackBlogImage
                       }}
                     />
-                    <span className='absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-900 shadow'>
-                      {post.category}
+                    <span className='absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white shadow'>
+                      <Sparkles size={12} />
+                      Featured Guide
                     </span>
                   </Link>
 
-                  <div className='flex flex-1 flex-col p-6'>
-                    <div className='mb-3 flex items-center justify-between text-xs text-slate-500'>
-                      <span className='inline-flex items-center gap-1 font-medium'>
-                        <Clock size={13} className='text-red-500' />
-                        {post.readTime}
-                      </span>
-                      <span>{post.publishedAt}</span>
+                  <div className='flex flex-col justify-between p-8 md:p-10'>
+                    <div>
+                      <div className='mb-4 flex flex-wrap items-center gap-3 text-xs font-bold'>
+                        <span className='rounded-full bg-red-50 px-3 py-1 uppercase tracking-wider text-red-600'>
+                          {featuredPost.category}
+                        </span>
+                        <span className='inline-flex items-center gap-1 text-slate-500'>
+                          <Clock size={13} />
+                          {featuredPost.readTime}
+                        </span>
+                        {featuredPost.views > 0 && (
+                          <span className='inline-flex items-center gap-1 text-slate-500'>
+                            <Eye size={13} />
+                            {featuredPost.views}
+                          </span>
+                        )}
+                        <span className='text-slate-400'>{featuredPost.publishedAt}</span>
+                      </div>
+
+                      <Link href={`/blog/${featuredPost.slug}`}>
+                        <h2 className='text-2xl font-black leading-snug text-slate-950 transition hover:text-red-600 sm:text-3xl'>
+                          {featuredPost.title}
+                        </h2>
+                      </Link>
+
+                      <p className='mt-4 text-sm leading-relaxed text-slate-600 sm:text-base'>
+                        {featuredPost.excerpt}
+                      </p>
                     </div>
 
-                    <Link href={`/blog/${post.slug}`}>
-                      <h3 className='text-xl font-black leading-snug text-slate-950 transition group-hover:text-red-600'>
-                        {post.title}
-                      </h3>
-                    </Link>
-
-                    <p className='mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600'>
-                      {post.excerpt}
-                    </p>
-
-                    <div className='mt-auto flex items-center justify-between border-t border-slate-100 pt-5'>
-                      <div className='flex items-center gap-2.5'>
-                        <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-[11px] font-bold text-white'>
-                          {post.author.initials}
+                    <div className='mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5'>
+                      <div className='flex items-center gap-3'>
+                        <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-xs font-black text-white'>
+                          {featuredPost.author?.initials || 'CC'}
                         </div>
-                        <span className='text-xs font-semibold text-slate-700'>{post.author.name}</span>
+                        <div>
+                          <p className='text-sm font-bold text-slate-950'>
+                            {featuredPost.author?.name || 'CarCleanify Editorial'}
+                          </p>
+                          <p className='text-xs text-slate-500'>
+                            {featuredPost.author?.role || 'Detailing Studio'}
+                          </p>
+                        </div>
                       </div>
 
                       <Link
-                        href={`/blog/${post.slug}`}
-                        className='inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:text-red-700'
+                        href={`/blog/${featuredPost.slug}`}
+                        className='inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-red-600'
                       >
-                        Read Article
+                        Read More
                         <ArrowRight size={14} />
                       </Link>
                     </div>
                   </div>
                 </article>
-              ))}
-            </div>
+              )}
+
+              {/* Articles Grid */}
+              {gridPosts.length === 0 && !showSpotlight ? (
+                <div className='rounded-[32px] border border-dashed border-slate-300 bg-white p-14 text-center'>
+                  <h3 className='text-xl font-black text-slate-900'>No matching articles</h3>
+                  <p className='mt-2 text-sm text-slate-500'>
+                    Try clearing your search or selecting another category.
+                  </p>
+                </div>
+              ) : (
+                <div className='grid gap-6 md:grid-cols-2 lg:grid-cols-3'>
+                  {gridPosts.map((post) => (
+                    <article
+                      key={post._id || post.slug}
+                      className='group flex flex-col overflow-hidden rounded-[28px] border border-slate-200/90 bg-white shadow-xs transition duration-300 hover:-translate-y-1.5 hover:shadow-xl'
+                    >
+                      <Link href={`/blog/${post.slug}`} className='relative h-52 overflow-hidden bg-slate-100'>
+                        <img
+                          src={post.image || fallbackBlogImage}
+                          alt={post.title}
+                          className='h-full w-full object-cover transition duration-500 group-hover:scale-105'
+                          onError={(e) => {
+                            e.currentTarget.src = fallbackBlogImage
+                          }}
+                        />
+                        <span className='absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-900 shadow'>
+                          {post.category}
+                        </span>
+                      </Link>
+
+                      <div className='flex flex-1 flex-col p-6'>
+                        <div className='mb-3 flex items-center justify-between text-xs text-slate-500'>
+                          <div className='flex items-center gap-3'>
+                            <span className='inline-flex items-center gap-1 font-medium'>
+                              <Clock size={13} className='text-red-500' />
+                              {post.readTime}
+                            </span>
+                            {post.views > 0 && (
+                              <span className='inline-flex items-center gap-1'>
+                                <Eye size={13} />
+                                {post.views}
+                              </span>
+                            )}
+                          </div>
+                          <span>{post.publishedAt}</span>
+                        </div>
+
+                        <Link href={`/blog/${post.slug}`}>
+                          <h3 className='text-xl font-black leading-snug text-slate-950 transition group-hover:text-red-600'>
+                            {post.title}
+                          </h3>
+                        </Link>
+
+                        <p className='mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600'>
+                          {post.excerpt}
+                        </p>
+
+                        <div className='mt-auto flex items-center justify-between border-t border-slate-100 pt-5'>
+                          <div className='flex items-center gap-2.5'>
+                            <div className='flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950 text-[11px] font-bold text-white'>
+                              {post.author?.initials || 'CC'}
+                            </div>
+                            <span className='text-xs font-semibold text-slate-700'>
+                              {post.author?.name || 'CarCleanify'}
+                            </span>
+                          </div>
+
+                          <Link
+                            href={`/blog/${post.slug}`}
+                            className='inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-red-600 transition hover:text-red-700'
+                          >
+                            Read Article
+                            <ArrowRight size={14} />
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
