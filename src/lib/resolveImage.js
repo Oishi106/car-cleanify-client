@@ -53,8 +53,23 @@ const hashName = (name = '') => {
 
 export const resolveCatalogImage = (imageUrl, itemName = '', fallback = '/car1.png') => {
   const trimmed = typeof imageUrl === 'string' ? imageUrl.trim() : ''
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || ''
-  const isLocalBackend = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(backendUrl)
+  const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || '').trim().replace(/\/+$/, '')
+  const isLocalBackend = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(backendUrl)
+  const localUploadMatch = trimmed.match(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/uploads\/.+)$/i)
+
+  if (localUploadMatch) {
+    if (backendUrl) {
+      return `${backendUrl}${localUploadMatch[3]}`
+    }
+    if (isLocalBackend) {
+      return trimmed
+    }
+  }
+
+  if (trimmed.startsWith('/uploads/') && backendUrl) {
+    return `${backendUrl}${trimmed}`
+  }
+
   const isLocalImageUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(trimmed)
   const isBrokenOrLocal = !trimmed || trimmed.includes('i.ibb.co') || (isLocalImageUrl && !isLocalBackend)
 
