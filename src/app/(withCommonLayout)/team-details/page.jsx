@@ -1,6 +1,6 @@
 'use client'
 
-import React, { Suspense } from 'react'
+import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -9,14 +9,16 @@ import {
   Award,
   CheckCircle2,
   HeartHandshake,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Star,
   Zap
 } from 'lucide-react'
-import { getTeamMemberBySlug, teamMembers } from '@/data/teamMembers'
 
 const fallbackPortrait = '/car1.png'
+
+const formatBDT = (amount) => `৳${Number(amount || 0).toLocaleString('en-US')}`
 
 const studioValues = [
   {
@@ -44,12 +46,123 @@ const studioValues = [
 const TeamDetailsContent = () => {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const activeSlug = searchParams?.get('member') || teamMembers[0].slug
-  const member = getTeamMemberBySlug(activeSlug)
+  const requestedSlug = searchParams?.get('member') || ''
+
+  const [members, setMembers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const backendUrl = useMemo(() => {
+    const value = process.env.NEXT_PUBLIC_BACKEND_URL
+    return value ? value.replace(/\/$/, '') : ''
+  }, [])
+
+  useEffect(() => {
+    if (!backendUrl) {
+      setError('Backend URL is not configured.')
+      setLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+    let active = true
+
+    const loadTeam = async () => {
+      setLoading(true)
+      setError('')
+
+      try {
+        const res = await fetch(`${backendUrl}/api/team`, {
+          signal: controller.signal
+        })
+        const data = await res.json().catch(() => null)
+
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Unable to load specialist profile')
+        }
+
+        if (!active) return
+        setMembers(Array.isArray(data.members) ? data.members : [])
+      } catch (err) {
+        if (err?.name === 'AbortError' || !active) return
+        setError(err instanceof Error ? err.message : 'Unable to load specialist profile')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadTeam()
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [backendUrl, reloadKey])
+
+  const member = useMemo(() => {
+    if (members.length === 0) return null
+    if (!requestedSlug) return members[0]
+    return members.find((item) => item.slug === requestedSlug) || members[0]
+  }, [members, requestedSlug])
+
+  if (loading) {
+    return (
+      <div className='min-h-screen bg-[#f4f6fa]'>
+        <div className='bg-[#090c14] pt-28 pb-16'>
+          <div className='mx-auto grid max-w-7xl items-center gap-10 px-6 lg:grid-cols-[1.08fr_0.92fr]'>
+            <div className='space-y-4 animate-pulse'>
+              <div className='h-8 w-40 rounded-full bg-white/10' />
+              <div className='h-12 w-72 rounded-xl bg-white/10' />
+              <div className='h-20 w-full rounded-xl bg-white/10' />
+            </div>
+            <div className='h-[360px] rounded-[32px] bg-white/10 animate-pulse' />
+          </div>
+        </div>
+        <div className='mx-auto max-w-7xl px-6 py-14'>
+          <div className='h-96 rounded-[32px] border border-slate-200 bg-white animate-pulse' />
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !member) {
+    return (
+      <div className='min-h-screen bg-slate-50'>
+        <div className='bg-slate-950 pt-24 pb-8' />
+        <section className='mx-auto max-w-lg px-6 py-20 text-center'>
+          <div className='rounded-[32px] border border-slate-200 bg-white p-10 shadow-lg'>
+            <span className='inline-flex rounded-full bg-red-50 px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-red-600'>
+              Specialist Unavailable
+            </span>
+            <h1 className='mt-4 text-2xl font-black text-slate-950'>
+              {error || 'No specialist profiles found'}
+            </h1>
+            <div className='mt-6 flex justify-center gap-3'>
+              <button
+                type='button'
+                onClick={() => setReloadKey((prev) => prev + 1)}
+                className='inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-3 text-sm font-bold text-white transition hover:bg-red-600'
+              >
+                <RefreshCw size={15} />
+                Retry
+              </button>
+              <Link
+                href='/team'
+                className='inline-flex rounded-full border border-slate-300 px-6 py-3 text-sm font-bold text-slate-800'
+              >
+                Back to Team
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
+  }
 
   return (
     <div className='min-h-screen bg-[#f4f6fa] text-slate-900'>
-      {/* 2026 Split Editorial Dark Hero (Text left, Clean Framed Portrait right) */}
+      {/* 2026 Split Editorial Dark Hero */}
       <section className='relative overflow-hidden bg-[#090c14] pt-28 pb-16 text-white'>
         <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(239,68,68,0.18),_transparent_42%),radial-gradient(circle_at_bottom_right,_rgba(249,115,22,0.12),_transparent_40%)]' />
         <div className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:48px_48px]' />
@@ -75,7 +188,7 @@ const TeamDetailsContent = () => {
               </span>
               <span className='inline-flex items-center gap-1 text-amber-300'>
                 <Star size={14} className='fill-amber-400 text-amber-400' />
-                {member.rating} Rating
+                {Number(member.rating || 5).toFixed(1)} Rating
               </span>
             </div>
 
@@ -101,12 +214,14 @@ const TeamDetailsContent = () => {
               </div>
               <div className='rounded-2xl border border-white/10 bg-white/[0.05] p-3.5'>
                 <p className='text-[11px] uppercase tracking-wider text-slate-400'>Rating</p>
-                <p className='mt-1 text-lg font-black text-amber-300'>{member.rating} ★</p>
+                <p className='mt-1 text-lg font-black text-amber-300'>
+                  {Number(member.rating || 5).toFixed(1)} ★
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Right: Clean Framed Portrait (Zero text covering face) */}
+          {/* Right: Clean Framed Portrait */}
           <div className='relative overflow-hidden rounded-[32px] border border-white/15 bg-white/[0.04] p-2.5 shadow-[0_25px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl'>
             <div className='overflow-hidden rounded-[24px] bg-slate-900'>
               <img
@@ -129,11 +244,11 @@ const TeamDetailsContent = () => {
             Switch Specialist
           </p>
           <div className='flex flex-wrap gap-2'>
-            {teamMembers.map((item) => {
+            {members.map((item) => {
               const active = item.slug === member.slug
               return (
                 <button
-                  key={item.slug}
+                  key={item._id || item.slug}
                   type='button'
                   onClick={() => router.push(`/team-details?member=${item.slug}`, { scroll: false })}
                   className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
@@ -167,39 +282,43 @@ const TeamDetailsContent = () => {
               </p>
             </div>
 
-            <div className='grid gap-4'>
-              {member.highlights.map((item, index) => (
-                <div
-                  key={item.title}
-                  className='flex items-start gap-4 rounded-3xl border border-slate-200/80 bg-slate-50/70 p-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md'
-                >
-                  <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-red-500 to-orange-500 text-xs font-black text-white shadow-sm'>
-                    {String(index + 1).padStart(2, '0')}
-                  </div>
-                  <div>
-                    <h3 className='text-base font-bold text-slate-950'>{item.title}</h3>
-                    <p className='mt-1 text-sm leading-relaxed text-slate-600'>{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className='border-t border-slate-100 pt-5'>
-              <p className='mb-3 text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>
-                Verified Certifications
-              </p>
-              <div className='flex flex-wrap gap-2'>
-                {member.certifications.map((cert) => (
-                  <span
-                    key={cert}
-                    className='inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-800'
+            {Array.isArray(member.highlights) && member.highlights.length > 0 && (
+              <div className='grid gap-4'>
+                {member.highlights.map((item, index) => (
+                  <div
+                    key={item.title}
+                    className='flex items-start gap-4 rounded-3xl border border-slate-200/80 bg-slate-50/70 p-4 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md'
                   >
-                    <CheckCircle2 size={14} className='text-emerald-600' />
-                    {cert}
-                  </span>
+                    <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-red-500 to-orange-500 text-xs font-black text-white shadow-sm'>
+                      {String(index + 1).padStart(2, '0')}
+                    </div>
+                    <div>
+                      <h3 className='text-base font-bold text-slate-950'>{item.title}</h3>
+                      <p className='mt-1 text-sm leading-relaxed text-slate-600'>{item.desc}</p>
+                    </div>
+                  </div>
                 ))}
               </div>
-            </div>
+            )}
+
+            {Array.isArray(member.certifications) && member.certifications.length > 0 && (
+              <div className='border-t border-slate-100 pt-5'>
+                <p className='mb-3 text-xs font-bold uppercase tracking-[0.2em] text-slate-400'>
+                  Verified Certifications
+                </p>
+                <div className='flex flex-wrap gap-2'>
+                  {member.certifications.map((cert) => (
+                    <span
+                      key={cert}
+                      className='inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-800'
+                    >
+                      <CheckCircle2 size={14} className='text-emerald-600' />
+                      {cert}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right: Obsidian Service Values + Book With Specialist */}
@@ -231,34 +350,43 @@ const TeamDetailsContent = () => {
               </div>
             </div>
 
-            <div className='rounded-[32px] border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8'>
-              <span className='text-xs font-bold uppercase tracking-[0.22em] text-red-500'>
-                Direct Reservation
-              </span>
-              <h3 className='mt-2 text-2xl font-black text-slate-950'>
-                Book with {member.name.split(' ')[0]}&apos;s team
-              </h3>
-              <p className='mt-2 text-sm leading-relaxed text-slate-600'>
-                Recommended specialty package:{' '}
-                <strong className='text-slate-950'>{member.recommendedService.name}</strong>.
-              </p>
+            {member.recommendedService && (
+              <div className='rounded-[32px] border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8'>
+                <span className='text-xs font-bold uppercase tracking-[0.22em] text-red-500'>
+                  Direct Reservation
+                </span>
+                <h3 className='mt-2 text-2xl font-black text-slate-950'>
+                  Book with {member.name.split(' ')[0]}&apos;s team
+                </h3>
+                <p className='mt-2 text-sm leading-relaxed text-slate-600'>
+                  Recommended specialty package:{' '}
+                  <strong className='text-slate-950'>{member.recommendedService.name}</strong> —{' '}
+                  <strong className='text-red-600'>
+                    {formatBDT(member.recommendedService.price)}
+                  </strong>
+                  {member.recommendedService.duration
+                    ? ` (${member.recommendedService.duration})`
+                    : ''}
+                  .
+                </p>
 
-              <div className='mt-6 flex flex-wrap gap-3'>
-                <Link
-                  href={`/services/booking?service=${encodeURIComponent(member.recommendedService.slug)}`}
-                  className='inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
-                >
-                  Book This Service
-                  <ArrowRight size={15} />
-                </Link>
-                <Link
-                  href='/pricing'
-                  className='inline-flex items-center justify-center rounded-full border border-slate-300 px-6 py-3.5 text-sm font-semibold text-slate-800 transition hover:border-slate-950'
-                >
-                  View Pricing
-                </Link>
+                <div className='mt-6 flex flex-wrap gap-3'>
+                  <Link
+                    href={`/services/booking?service=${encodeURIComponent(member.recommendedService.slug)}`}
+                    className='inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
+                  >
+                    Book This Service
+                    <ArrowRight size={15} />
+                  </Link>
+                  <Link
+                    href='/pricing'
+                    className='inline-flex items-center justify-center rounded-full border border-slate-300 px-6 py-3.5 text-sm font-semibold text-slate-800 transition hover:border-slate-950'
+                  >
+                    View Pricing
+                  </Link>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

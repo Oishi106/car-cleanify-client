@@ -8,6 +8,8 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  Award,
+  BookOpen,
   Calendar,
   CheckCircle2,
   ClipboardList,
@@ -41,6 +43,8 @@ import AdminChatPanel from '@/components/admin/AdminChatPanel'
 import { useOrderSocket } from '@/hooks/useOrderSocket'
 import { mergeCreatedOrder, mergeUpdatedOrder } from '@/lib/orderLiveUtils'
 import AdminAnalyticsCharts from '@/components/admin/AdminAnalyticsCharts'
+import AdminTeamPanel from '@/components/admin/AdminTeamPanel'
+import AdminBlogPanel from '@/components/admin/AdminBlogPanel'
 import { downloadOrdersCsv } from '@/lib/exportOrdersCsv'
 
 const orderStatuses = [
@@ -97,6 +101,8 @@ const AdminPage = () => {
   const [shopProducts, setShopProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [users, setUsers] = useState([])
+  const [teamMembers, setTeamMembers] = useState([])
+  const [blogPosts, setBlogPosts] = useState([])
 
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('all')
@@ -138,22 +144,44 @@ const AdminPage = () => {
     setLoading(true)
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const [ordersRes, servicesRes, shopRes, catRes, usersRes, chatThreadsRes] = await Promise.all([
+      const [
+        ordersRes,
+        servicesRes,
+        shopRes,
+        catRes,
+        usersRes,
+        chatThreadsRes,
+        teamRes,
+        blogsRes
+      ] = await Promise.all([
         fetch(`${backendUrl}/api/orders?limit=100`, { headers }),
         fetch(`${backendUrl}/api/products?limit=100`),
         fetch(`${backendUrl}/api/shop?limit=100`),
         fetch(`${backendUrl}/api/categories`),
         fetch(`${backendUrl}/api/users?limit=100`, { headers }),
-        fetch(`${backendUrl}/api/chat/threads`, { headers })
+        fetch(`${backendUrl}/api/chat/threads`, { headers }),
+        fetch(`${backendUrl}/api/team/admin/all`, { headers }),
+        fetch(`${backendUrl}/api/blogs/admin/all`, { headers })
       ])
 
-      const [ordersData, servicesData, shopData, catData, usersData, chatThreadsData] = await Promise.all([
+      const [
+        ordersData,
+        servicesData,
+        shopData,
+        catData,
+        usersData,
+        chatThreadsData,
+        teamData,
+        blogsData
+      ] = await Promise.all([
         ordersRes.json().catch(() => ({})),
         servicesRes.json().catch(() => ({})),
         shopRes.json().catch(() => ({})),
         catRes.json().catch(() => ({})),
         usersRes.json().catch(() => ({})),
-        chatThreadsRes.json().catch(() => ({}))
+        chatThreadsRes.json().catch(() => ({})),
+        teamRes.json().catch(() => ({})),
+        blogsRes.json().catch(() => ({}))
       ])
 
       if (ordersRes.ok) setOrders(ordersData.orders || [])
@@ -161,6 +189,8 @@ const AdminPage = () => {
       if (shopRes.ok) setShopProducts(shopData.products || [])
       if (catRes.ok) setCategories(catData.categories || [])
       if (usersRes.ok) setUsers(usersData.users || [])
+      if (teamRes.ok) setTeamMembers(teamData.members || [])
+      if (blogsRes.ok) setBlogPosts(blogsData.posts || [])
       if (chatThreadsRes.ok) {
         const unread = (chatThreadsData.threads || []).reduce(
           (sum, t) => sum + Number(t.unreadCount || 0),
@@ -508,6 +538,8 @@ const AdminPage = () => {
     { id: 'orders', label: 'Orders & Bookings', icon: ClipboardList, badge: pendingOrdersCount > 0 ? pendingOrdersCount : null },
     { id: 'services', label: 'Services Catalog', icon: Wrench, count: services.length },
     { id: 'shop', label: 'Shop Inventory', icon: Package, count: shopProducts.length },
+    { id: 'team', label: 'Team Specialists', icon: Award, count: teamMembers.length },
+    { id: 'blog', label: 'Blog Journal', icon: BookOpen, count: blogPosts.length },
     { id: 'users', label: 'Users & Staff', icon: Users, count: users.length },
     { id: 'chat', label: 'Support Chat', icon: MessageSquare, badge: chatUnreadCount > 0 ? chatUnreadCount : null }
   ]
@@ -1339,7 +1371,33 @@ const AdminPage = () => {
               </div>
             </section>
           )}
-          {/* ── TAB 5: SUPPORT CHAT ────────────────────────── */}
+          {/* ── TAB 5: TEAM MANAGEMENT ─────────────────────── */}
+          {activeTab === 'team' && (
+            <AdminTeamPanel
+              members={teamMembers}
+              services={services}
+              backendUrl={backendUrl}
+              token={token}
+              searchQuery={searchQuery}
+              onRefresh={fetchAdminData}
+              showToast={showToast}
+            />
+          )}
+
+          {/* ── TAB 6: BLOG MANAGEMENT ─────────────────────── */}
+          {activeTab === 'blog' && (
+            <AdminBlogPanel
+              posts={blogPosts}
+              services={services}
+              backendUrl={backendUrl}
+              token={token}
+              searchQuery={searchQuery}
+              onRefresh={fetchAdminData}
+              showToast={showToast}
+            />
+          )}
+
+          {/* ── TAB 7: SUPPORT CHAT ────────────────────────── */}
           {activeTab === 'chat' && (
             <AdminChatPanel
               backendUrl={backendUrl}
