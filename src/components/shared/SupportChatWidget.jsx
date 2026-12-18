@@ -1,9 +1,10 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { MessageCircle, X } from 'lucide-react'
+import { ArrowRight, Headphones, Lock, MessageCircle, Sparkles, X } from 'lucide-react'
 import ChatConversationView from '@/components/chat/ChatConversationView'
 import { useChatSocket } from '@/hooks/useChatSocket'
 import { uploadVoiceAndSend } from '@/lib/chatVoice'
@@ -28,7 +29,8 @@ const SupportChatWidget = () => {
   }, [])
 
   const token = session?.user?.accessToken
-  const isMember = sessionStatus === 'authenticated' && session?.user?.role !== 'admin' && Boolean(token)
+  const isAdmin = sessionStatus === 'authenticated' && session?.user?.role === 'admin'
+  const isMember = sessionStatus === 'authenticated' && !isAdmin && Boolean(token)
 
   const hiddenRoute =
     !pathname ||
@@ -108,7 +110,7 @@ const SupportChatWidget = () => {
     onTyping: handleTyping
   })
 
-  if (!isMember || hiddenRoute) return null
+  if (isAdmin || hiddenRoute) return null
 
   const handleInputChange = (event) => {
     setInputValue(event.target.value)
@@ -172,7 +174,11 @@ const SupportChatWidget = () => {
   return (
     <div className='fixed bottom-5 right-5 z-40'>
       {open ? (
-        <div className='flex h-[480px] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-2xl'>
+        <div
+          className={`flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-2xl ${
+            isMember ? 'h-[480px]' : ''
+          }`}
+        >
           <div className='flex items-center justify-between bg-[#090c14] px-4 py-3 text-white'>
             <div className='flex items-center gap-2'>
               <span className='h-2 w-2 rounded-full bg-emerald-400 animate-pulse' />
@@ -188,30 +194,63 @@ const SupportChatWidget = () => {
             </button>
           </div>
 
-          <div className='flex-1 overflow-hidden'>
-            <ChatConversationView
-              title='Quick Concierge'
-              messages={messages}
-              viewerRole='user'
-              inputValue={inputValue}
-              onInputChange={handleInputChange}
-              onSend={handleSend}
-              onSendVoice={handleSendVoice}
-              onDeleteMessage={handleDeleteMessage}
-              onRecordingChange={(active) => emitTyping(null, active, 'recording')}
-              sending={sending}
-              loading={loading}
-              connected={connected}
-              typingLabel={
-                adminTypingMode === 'recording'
-                  ? 'Support is recording voice...'
-                  : adminTypingMode
-                    ? 'Support is typing...'
-                    : ''
-              }
-              compact
-            />
-          </div>
+          {isMember ? (
+            <div className='flex-1 overflow-hidden'>
+              <ChatConversationView
+                title='Quick Concierge'
+                messages={messages}
+                viewerRole='user'
+                inputValue={inputValue}
+                onInputChange={handleInputChange}
+                onSend={handleSend}
+                onSendVoice={handleSendVoice}
+                onDeleteMessage={handleDeleteMessage}
+                onRecordingChange={(active) => emitTyping(null, active, 'recording')}
+                sending={sending}
+                loading={loading}
+                connected={connected}
+                typingLabel={
+                  adminTypingMode === 'recording'
+                    ? 'Support is recording voice...'
+                    : adminTypingMode
+                      ? 'Support is typing...'
+                      : ''
+                }
+                compact
+              />
+            </div>
+          ) : (
+            <div className='space-y-4 p-6 text-center'>
+              <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600'>
+                <Headphones size={22} />
+              </div>
+              <div>
+                <h3 className='text-lg font-black text-slate-950'>Live Studio Concierge</h3>
+                <p className='mt-1.5 text-xs leading-relaxed text-slate-600'>
+                  Sign in to message our detailing team live, send voice notes, or link an active booking to your chat.
+                </p>
+              </div>
+              <div className='flex flex-col gap-2.5 pt-1'>
+                <Link
+                  href='/login'
+                  onClick={() => setOpen(false)}
+                  className='inline-flex items-center justify-center gap-2 rounded-full bg-linear-to-r from-red-600 to-orange-500 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-red-500/20 transition hover:opacity-95'
+                >
+                  <Lock size={13} />
+                  Sign In to Start Chat
+                  <ArrowRight size={13} />
+                </Link>
+                <Link
+                  href='/ai-advisor'
+                  onClick={() => setOpen(false)}
+                  className='inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold text-slate-700 transition hover:border-slate-950 hover:text-slate-950'
+                >
+                  <Sparkles size={13} className='text-amber-500' />
+                  Try AI Detailing Advisor
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <button
