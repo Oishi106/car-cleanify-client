@@ -53,9 +53,12 @@ const hashName = (name = '') => {
 
 export const resolveCatalogImage = (imageUrl, itemName = '', fallback = '/car1.png') => {
   const trimmed = typeof imageUrl === 'string' ? imageUrl.trim() : ''
-  const isBrokenImgbb = !trimmed || trimmed.includes('i.ibb.co')
+  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || ''
+  const isLocalBackend = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(backendUrl)
+  const isLocalImageUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(trimmed)
+  const isBrokenOrLocal = !trimmed || trimmed.includes('i.ibb.co') || (isLocalImageUrl && !isLocalBackend)
 
-  if (!isBrokenImgbb) {
+  if (!isBrokenOrLocal) {
     return trimmed
   }
 
