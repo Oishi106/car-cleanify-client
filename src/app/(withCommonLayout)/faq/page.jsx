@@ -79,9 +79,9 @@ A quick guide to booking, timing, service quality, and business plans.          
         </div>
       </section>
 
-      <section className='py-20 bg-gradient-to-r from-slate-900 to-slate-800 text-white'>
-        <div className='max-w-5xl mx-auto px-6 text-center'>
-          <h2 className='text-3xl md:text-4xl font-bold mb-4'>Still need help?</h2>
+      <section className='py-20 bg-gradient-to-r from-slate-900 to-slate-800 text-white'>   
+        <div className='max-w-5xl mx-auto px-6 text-center'>                  
+          <h2 className='text-3xl md:text-4xl font-bold mb-4'>Still need help?</h2>    
           <p className='text-slate-300 text-lg mb-8'>
             Reach out and we will answer anything about services, timing, or pricing.
           </p>
@@ -90,7 +90,7 @@ A quick guide to booking, timing, service quality, and business plans.          
           </Link>
         </div>
       </section>
-    </>
+    </>   
   )
 }
 
