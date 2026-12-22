@@ -144,12 +144,12 @@ const DistrictMap = () => {
 
       marker.bindPopup(`<strong>${district.name}</strong>`)
       
-      // Hover effect
+      // Hover effect   
       marker.on('mouseover', function() {
-        this.setRadius(10)
+        this.setRadius(10)   
         this.setStyle({ fillColor: '#1a3a9e', weight: 3 })
-      })
-      
+      })  
+       
       marker.on('mouseout', function() {
         this.setRadius(6)
         this.setStyle({ fillColor: '#4169E1', weight: 2 })
