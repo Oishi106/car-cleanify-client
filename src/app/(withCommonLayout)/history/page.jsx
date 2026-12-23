@@ -189,9 +189,9 @@ const HistoryPage = () => {
             <p className='hero-subtitle text-xl text-gray-200'>
               From a single touchless wash bay in 2021 to an AI-assisted smart detailing studio in 2026.
             </p>
-          </div>
-        </div>
-      </div>
+          </div>                      
+        </div>              
+      </div>           
 
       {/* Alternating Timeline */}
       <section className='bg-[#f4f6fa] py-20 px-6'>
