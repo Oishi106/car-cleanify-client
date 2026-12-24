@@ -156,12 +156,12 @@ const PricingPage = () => {
           backgroundPosition: 'center'
         }}
       >   
-        <div className='absolute inset-0 bg-black/50' />
+        <div className='absolute inset-0 bg-black/50' />           
 
         <div className='relative z-10 mx-auto w-full max-w-7xl px-6'>
-          <div className='max-w-2xl'>
+          <div className='max-w-2xl'>          
             <span className='mb-4 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-white'>
-              <Tag size={13} />
+              <Tag size={13} />         
               Transparent Studio Rates
             </span>
             <h1 className='mb-6 text-5xl font-bold text-white lg:text-7xl'>
