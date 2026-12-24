@@ -155,7 +155,7 @@ const PricingPage = () => {
           backgroundSize: 'cover',
           backgroundPosition: 'center'
         }}
-      >
+      >   
         <div className='absolute inset-0 bg-black/50' />
 
         <div className='relative z-10 mx-auto w-full max-w-7xl px-6'>

@@ -195,10 +195,10 @@ const HistoryPage = () => {
 
       {/* Alternating Timeline */}
       <section className='bg-[#f4f6fa] py-20 px-6'>
-        <div className='mx-auto max-w-7xl'>
+        <div className='mx-auto max-w-7xl'>                  
           <div className='mx-auto mb-16 max-w-2xl text-center'>
             <span className='inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-red-600'>
-              <Sparkles size={12} />
+              <Sparkles size={12} />     
               2021 — 2026
             </span>
             <h2 className='mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl'>
